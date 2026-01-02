@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { createNoise3D, fbm } from "@/lib/simplex-noise";
 
 interface NeuralBrainProps {
   mode: "calm" | "focus" | "stress" | "learning";
@@ -10,201 +11,259 @@ interface NeuralBrainProps {
   showPulses?: boolean;
 }
 
-const modeConfigs = {
-  calm: { 
-    primary: new THREE.Color("#00d4ff"),
-    secondary: new THREE.Color("#0099aa"),
-    accent: new THREE.Color("#66ffff"),
-    violet: new THREE.Color("#8866ff"),
-    speed: 0.15,
-    pulseSpeed: 0.4,
+interface CognitiveState {
+  focusLevel: number;
+  stressLevel: number;
+  calmLevel: number;
+  learningRate: number;
+  chaosFactor: number;
+  neuronDensity: number;
+  connectionDensity: number;
+  signalSpeed: number;
+  noiseIntensity: number;
+  breathingRate: number;
+  scatterFactor: number;
+}
+
+const cognitiveStates: Record<string, CognitiveState> = {
+  calm: {
+    focusLevel: 0.3,
+    stressLevel: 0.1,
+    calmLevel: 1.0,
+    learningRate: 0.2,
+    chaosFactor: 0.05,
+    neuronDensity: 0.85,
+    connectionDensity: 0.6,
+    signalSpeed: 0.3,
+    noiseIntensity: 0.15,
+    breathingRate: 0.2,
+    scatterFactor: 0.9,
   },
-  focus: { 
-    primary: new THREE.Color("#ffffff"),
-    secondary: new THREE.Color("#aaddff"),
-    accent: new THREE.Color("#ffffff"),
-    violet: new THREE.Color("#ccccff"),
-    speed: 0.25,
-    pulseSpeed: 0.6,
+  focus: {
+    focusLevel: 1.0,
+    stressLevel: 0.3,
+    calmLevel: 0.5,
+    learningRate: 0.6,
+    chaosFactor: 0.1,
+    neuronDensity: 1.0,
+    connectionDensity: 0.9,
+    signalSpeed: 0.8,
+    noiseIntensity: 0.08,
+    breathingRate: 0.4,
+    scatterFactor: 0.7,
   },
-  stress: { 
-    primary: new THREE.Color("#ff4466"),
-    secondary: new THREE.Color("#ff6644"),
-    accent: new THREE.Color("#ff8888"),
-    violet: new THREE.Color("#ff66aa"),
-    speed: 0.6,
-    pulseSpeed: 1.2,
+  stress: {
+    focusLevel: 0.4,
+    stressLevel: 1.0,
+    calmLevel: 0.1,
+    learningRate: 0.3,
+    chaosFactor: 0.8,
+    neuronDensity: 1.2,
+    connectionDensity: 0.4,
+    signalSpeed: 1.5,
+    noiseIntensity: 0.35,
+    breathingRate: 1.2,
+    scatterFactor: 1.3,
   },
-  learning: { 
-    primary: new THREE.Color("#ffd700"),
-    secondary: new THREE.Color("#ffaa00"),
-    accent: new THREE.Color("#ffee66"),
-    violet: new THREE.Color("#ffcc88"),
-    speed: 0.3,
-    pulseSpeed: 0.8,
+  learning: {
+    focusLevel: 0.7,
+    stressLevel: 0.2,
+    calmLevel: 0.6,
+    learningRate: 1.0,
+    chaosFactor: 0.3,
+    neuronDensity: 1.1,
+    connectionDensity: 0.8,
+    signalSpeed: 0.6,
+    noiseIntensity: 0.2,
+    breathingRate: 0.5,
+    scatterFactor: 1.1,
   },
 };
 
-function hash(n: number): number {
-  const x = Math.sin(n) * 43758.5453;
-  return x - Math.floor(x);
-}
+const modeColors = {
+  calm: {
+    primary: new THREE.Color("#00c8ff"),
+    secondary: new THREE.Color("#0066aa"),
+    accent: new THREE.Color("#00ffcc"),
+    core: new THREE.Color("#006688"),
+  },
+  focus: {
+    primary: new THREE.Color("#ffffff"),
+    secondary: new THREE.Color("#88ccff"),
+    accent: new THREE.Color("#aaeeff"),
+    core: new THREE.Color("#446688"),
+  },
+  stress: {
+    primary: new THREE.Color("#ff4466"),
+    secondary: new THREE.Color("#ff8844"),
+    accent: new THREE.Color("#ffaa66"),
+    core: new THREE.Color("#882233"),
+  },
+  learning: {
+    primary: new THREE.Color("#ffdd00"),
+    secondary: new THREE.Color("#ffaa00"),
+    accent: new THREE.Color("#ffee66"),
+    core: new THREE.Color("#886600"),
+  },
+};
 
-function noise3D(x: number, y: number, z: number): number {
-  const i = Math.floor(x);
-  const j = Math.floor(y);
-  const k = Math.floor(z);
-  const u = x - i;
-  const v = y - j;
-  const w = z - k;
-  
-  const su = u * u * (3 - 2 * u);
-  const sv = v * v * (3 - 2 * v);
-  const sw = w * w * (3 - 2 * w);
-  
-  const a = hash(i + j * 57 + k * 113);
-  const b = hash(i + 1 + j * 57 + k * 113);
-  const c = hash(i + (j + 1) * 57 + k * 113);
-  const d = hash(i + 1 + (j + 1) * 57 + k * 113);
-  const e = hash(i + j * 57 + (k + 1) * 113);
-  const f = hash(i + 1 + j * 57 + (k + 1) * 113);
-  const g = hash(i + (j + 1) * 57 + (k + 1) * 113);
-  const hh = hash(i + 1 + (j + 1) * 57 + (k + 1) * 113);
-  
-  const x1 = a + su * (b - a);
-  const x2 = c + su * (d - c);
-  const y1 = x1 + sv * (x2 - x1);
-  
-  const x3 = e + su * (f - e);
-  const x4 = g + su * (hh - g);
-  const y2 = x3 + sv * (x4 - x3);
-  
-  return y1 + sw * (y2 - y1);
-}
-
-function fbm(x: number, y: number, z: number, octaves: number = 4): number {
-  let value = 0;
-  let amplitude = 0.5;
-  let frequency = 1;
-  
-  for (let ii = 0; ii < octaves; ii++) {
-    value += amplitude * noise3D(x * frequency, y * frequency, z * frequency);
-    amplitude *= 0.5;
-    frequency *= 2;
-  }
-  
-  return value;
-}
-
-function getOrganicBrainPosition(theta: number, phi: number, baseRadius: number, seed: number): THREE.Vector3 {
-  const x = Math.sin(phi) * Math.cos(theta);
-  const y = Math.cos(phi);
-  const z = Math.sin(phi) * Math.sin(theta);
-  
-  const noiseScale = 2.5;
-  const noiseX = x * noiseScale + seed * 10;
-  const noiseY = y * noiseScale + seed * 10;
-  const noiseZ = z * noiseScale + seed * 10;
-  
-  const primaryNoise = fbm(noiseX, noiseY, noiseZ, 5) * 0.35;
-  const secondaryNoise = fbm(noiseX * 2.1, noiseY * 2.1, noiseZ * 2.1, 3) * 0.15;
-  const microNoise = fbm(noiseX * 5, noiseY * 5, noiseZ * 5, 2) * 0.05;
-  
-  const hemisphereGap = Math.abs(x) < 0.1 ? -0.08 * (1 - Math.abs(x) * 10) : 0;
-  const frontalBulge = Math.max(0, -z * 0.5) * Math.sin(phi) * 0.12;
-  const temporalBulge = Math.abs(x) * Math.sin(phi) * Math.sin(phi) * 0.08;
-  const occipitalBulge = Math.max(0, z * 0.3) * Math.sin(phi) * 0.06;
-  
-  const asymmetryX = noise3D(seed * 100, 0, 0) * 0.05;
-  const asymmetryY = noise3D(0, seed * 100, 0) * 0.03;
-  const asymmetryZ = noise3D(0, 0, seed * 100) * 0.04;
-  
-  const totalDeformation = primaryNoise + secondaryNoise + microNoise + hemisphereGap + frontalBulge + temporalBulge + occipitalBulge;
-  const r = baseRadius * (1 + totalDeformation);
-  
-  return new THREE.Vector3(r * x * (1 + asymmetryX), r * y * 0.85 * (1 + asymmetryY), r * z * (1 + asymmetryZ));
-}
-
-function Neurons({ mode, nodeCount = 4000 }: { mode: string; nodeCount?: number }) {
+function OrganicNeurons({
+  mode,
+  cogState,
+  nodeCount = 4000,
+}: {
+  mode: string;
+  cogState: CognitiveState;
+  nodeCount?: number;
+}) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const config = modeConfigs[mode as keyof typeof modeConfigs];
-  
-  const { basePositions, sizes, phases, colorVariants, jitters } = useMemo(() => {
+  const colors = modeColors[mode as keyof typeof modeColors];
+  const noise3D = useMemo(() => createNoise3D(42), []);
+
+  const { basePositions, sizes, phases, depths } = useMemo(() => {
     const positions: THREE.Vector3[] = [];
     const sizesArr = new Float32Array(nodeCount);
     const phasesArr = new Float32Array(nodeCount);
-    const variants = new Float32Array(nodeCount);
-    const jittersArr = new Float32Array(nodeCount * 3);
-    
+    const depthsArr = new Float32Array(nodeCount);
+
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    
+
     for (let i = 0; i < nodeCount; i++) {
-      const t = i / (nodeCount - 1);
+      const t = i / nodeCount;
       const theta = goldenAngle * i;
       const phi = Math.acos(1 - 2 * t);
+
+      let x = Math.sin(phi) * Math.cos(theta);
+      let y = Math.cos(phi) * 0.85;
+      let z = Math.sin(phi) * Math.sin(theta);
+
+      const baseRadius = 1.6;
       
-      const thetaJitter = theta + (hash(i * 7) - 0.5) * 0.15;
-      const phiJitter = phi + (hash(i * 13) - 0.5) * 0.08;
+      const nScale = 1.2;
+      const n1 = fbm(noise3D, x * nScale, y * nScale, z * nScale, 4, 2.0, 0.5);
+      const n2 = fbm(noise3D, x * nScale + 100, y * nScale, z * nScale, 3, 2.5, 0.4);
+      const n3 = fbm(noise3D, x * nScale, y * nScale + 100, z * nScale, 2, 3.0, 0.3);
       
-      const layerVariation = 1.6 + hash(i * 31) * 0.5;
-      const pos = getOrganicBrainPosition(thetaJitter, phiJitter, layerVariation, hash(i));
+      const deformation = 1.0 + n1 * 0.25 + n2 * 0.15 + n3 * 0.1;
       
-      positions.push(pos);
-      sizesArr[i] = 0.012 + hash(i * 23) * 0.022;
-      phasesArr[i] = hash(i * 17) * Math.PI * 2;
-      variants[i] = hash(i * 41);
-      jittersArr[i * 3] = (hash(i * 53) - 0.5) * 0.003;
-      jittersArr[i * 3 + 1] = (hash(i * 59) - 0.5) * 0.003;
-      jittersArr[i * 3 + 2] = (hash(i * 61) - 0.5) * 0.003;
+      const frontalBulge = Math.max(0, -z) * Math.sin(phi) * 0.15;
+      const temporalBulge = Math.abs(x) * Math.sin(phi * 2) * 0.08;
+      const hemisphereGap = Math.exp(-Math.pow(x * 8, 2)) * Math.sin(phi) * 0.05;
+      
+      const biologicalShape = 1.0 + frontalBulge + temporalBulge - hemisphereGap;
+      
+      const asymmetry = 1.0 + 
+        Math.sin(theta * 3 + phi * 2) * 0.03 +
+        Math.cos(theta * 5 - phi * 3) * 0.02;
+
+      const r = baseRadius * deformation * biologicalShape * asymmetry;
+      
+      const depthVariation = (Math.random() - 0.5) * 0.3;
+      
+      positions.push(
+        new THREE.Vector3(
+          x * r + (Math.random() - 0.5) * 0.05,
+          y * r + (Math.random() - 0.5) * 0.05,
+          z * r + depthVariation
+        )
+      );
+
+      sizesArr[i] = 0.012 + Math.random() * 0.018 + Math.abs(n1) * 0.01;
+      phasesArr[i] = Math.random() * Math.PI * 2;
+      depthsArr[i] = depthVariation;
     }
-    
-    return { basePositions: positions, sizes: sizesArr, phases: phasesArr, colorVariants: variants, jitters: jittersArr };
-  }, [nodeCount]);
+
+    return { basePositions: positions, sizes: sizesArr, phases: phasesArr, depths: depthsArr };
+  }, [nodeCount, noise3D]);
+
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const currentPositions = useRef<THREE.Vector3[]>([]);
+  const targetCogState = useRef(cogState);
+
+  useEffect(() => {
+    targetCogState.current = cogState;
+  }, [cogState]);
 
   const colorArray = useMemo(() => {
     const arr = new Float32Array(nodeCount * 3);
     for (let i = 0; i < nodeCount; i++) {
-      const variant = colorVariants[i];
+      const pos = basePositions[i];
+      const depth = Math.abs(pos.z) / 2;
+      const height = (pos.y + 2) / 4;
+      
+      const t = depth * 0.4 + height * 0.3 + Math.random() * 0.3;
+      
       let col: THREE.Color;
-      
-      if (variant < 0.5) {
-        col = config.primary.clone().lerp(config.secondary, variant * 2);
-      } else if (variant < 0.85) {
-        col = config.secondary.clone().lerp(config.accent, (variant - 0.5) * 2.86);
+      if (t < 0.33) {
+        col = colors.primary.clone().lerp(colors.secondary, t * 3);
+      } else if (t < 0.66) {
+        col = colors.secondary.clone().lerp(colors.accent, (t - 0.33) * 3);
       } else {
-        col = config.accent.clone().lerp(config.violet, (variant - 0.85) * 6.67);
+        col = colors.accent.clone().lerp(colors.core, (t - 0.66) * 3);
       }
-      
-      const brightness = 0.8 + hash(i * 97) * 0.4;
-      col.multiplyScalar(brightness);
+
       arr[i * 3] = col.r;
       arr[i * 3 + 1] = col.g;
       arr[i * 3 + 2] = col.b;
     }
     return arr;
-  }, [nodeCount, config, colorVariants]);
+  }, [nodeCount, colors, basePositions]);
 
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => {
+    if (meshRef.current) {
+      meshRef.current.geometry.setAttribute(
+        "color",
+        new THREE.InstancedBufferAttribute(colorArray, 3)
+      );
+    }
+  }, [colorArray]);
 
   useFrame((state) => {
     if (!meshRef.current) return;
     const time = state.clock.elapsedTime;
+    const cog = targetCogState.current;
+
+    const breathing = Math.sin(time * cog.breathingRate) * 0.02 + 1.0;
+    const chaos = cog.chaosFactor;
 
     for (let i = 0; i < nodeCount; i++) {
       const base = basePositions[i];
       const phase = phases[i];
+
+      const jitterX = Math.sin(time * 2 + phase) * 0.003 * chaos;
+      const jitterY = Math.cos(time * 2.3 + phase * 1.1) * 0.003 * chaos;
+      const jitterZ = Math.sin(time * 1.7 + phase * 0.9) * 0.003 * chaos;
+
+      const noiseOffset = fbm(
+        noise3D,
+        base.x + time * 0.05,
+        base.y + time * 0.03,
+        base.z + time * 0.04,
+        2,
+        2.0,
+        0.5
+      ) * cog.noiseIntensity * 0.1;
+
+      const scatter = cog.scatterFactor;
       
-      const jitterX = Math.sin(time * 3 + phase) * jitters[i * 3];
-      const jitterY = Math.cos(time * 2.7 + phase * 1.3) * jitters[i * 3 + 1];
-      const jitterZ = Math.sin(time * 3.2 + phase * 0.7) * jitters[i * 3 + 2];
-      const breathe = 1 + Math.sin(time * 0.5) * 0.02;
-      
-      dummy.position.set(base.x * breathe + jitterX, base.y * breathe + jitterY, base.z * breathe + jitterZ);
-      const pulse = Math.sin(time * config.pulseSpeed + phase) * 0.3 + 0.85;
-      const flicker = 1 + (hash(i + Math.floor(time * 10)) - 0.5) * 0.1;
-      dummy.scale.setScalar(sizes[i] * pulse * flicker);
+      dummy.position.set(
+        base.x * breathing * scatter + jitterX + noiseOffset,
+        base.y * breathing * scatter + jitterY + noiseOffset * 0.5,
+        base.z * breathing * scatter + jitterZ + noiseOffset
+      );
+
+      const pulse = Math.sin(time * cog.signalSpeed * 2 + phase) * 0.5 + 0.5;
+      const sizeScale = 1.0 + pulse * 0.4 * (1 - cog.calmLevel * 0.5);
+      dummy.scale.setScalar(sizes[i] * sizeScale);
+
       dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.matrix);
+
+      if (!currentPositions.current[i]) {
+        currentPositions.current[i] = dummy.position.clone();
+      } else {
+        currentPositions.current[i].copy(dummy.position);
+      }
     }
     meshRef.current.instanceMatrix.needsUpdate = true;
   });
@@ -212,221 +271,268 @@ function Neurons({ mode, nodeCount = 4000 }: { mode: string; nodeCount?: number 
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, nodeCount]}>
       <sphereGeometry args={[1, 8, 8]} />
-      <meshBasicMaterial color={config.primary} transparent opacity={0.95} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+      <meshBasicMaterial
+        vertexColors
+        transparent
+        opacity={0.95}
+        toneMapped={false}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
     </instancedMesh>
   );
 }
 
-function Synapses({ mode, count = 600 }: { mode: string; count?: number }) {
+function Synapses({
+  mode,
+  cogState,
+  showPulses,
+  connectionCount = 600,
+}: {
+  mode: string;
+  cogState: CognitiveState;
+  showPulses: boolean;
+  connectionCount?: number;
+}) {
   const linesRef = useRef<THREE.LineSegments>(null);
-  const config = modeConfigs[mode as keyof typeof modeConfigs];
+  const pulsesRef = useRef<THREE.Points>(null);
+  const colors = modeColors[mode as keyof typeof modeColors];
+  const noise3D = useMemo(() => createNoise3D(42), []);
 
-  const { geometry, connectionData } = useMemo(() => {
+  const { geometry, pulseGeometry, connectionData } = useMemo(() => {
+    const positions: number[] = [];
+    const lineColors: number[] = [];
+    const pulsePositions: number[] = [];
+    const pulseColors: number[] = [];
+    const connections: { start: THREE.Vector3; end: THREE.Vector3; phase: number; length: number }[] = [];
+
     const nodes: THREE.Vector3[] = [];
     const nodeCount = 800;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    
+
     for (let i = 0; i < nodeCount; i++) {
-      const t = i / (nodeCount - 1);
-      const theta = goldenAngle * i + (hash(i * 7) - 0.5) * 0.1;
-      const phi = Math.acos(1 - 2 * t) + (hash(i * 13) - 0.5) * 0.05;
-      const r = 1.6 + hash(i * 31) * 0.5;
-      const pos = getOrganicBrainPosition(theta, phi, r, hash(i));
-      nodes.push(pos);
+      const t = i / nodeCount;
+      const theta = goldenAngle * i;
+      const phi = Math.acos(1 - 2 * t);
+
+      let x = Math.sin(phi) * Math.cos(theta);
+      let y = Math.cos(phi) * 0.85;
+      let z = Math.sin(phi) * Math.sin(theta);
+
+      const nScale = 1.2;
+      const n1 = fbm(noise3D, x * nScale, y * nScale, z * nScale, 4, 2.0, 0.5);
+      const deformation = 1.0 + n1 * 0.25;
+      const r = 1.6 * deformation;
+
+      nodes.push(new THREE.Vector3(x * r, y * r, z * r));
     }
+
+    let connCount = 0;
+    const maxDist = 0.6;
     
-    const connections: { start: THREE.Vector3; end: THREE.Vector3; phase: number }[] = [];
-    const maxDist = 0.7;
-    
-    for (let i = 0; i < nodeCount && connections.length < count; i++) {
-      const node = nodes[i];
-      for (let j = i + 1; j < nodeCount && connections.length < count; j++) {
-        const other = nodes[j];
-        const dist = node.distanceTo(other);
-        if (dist < maxDist && dist > 0.15) {
-          const connectionChance = 1 - (dist / maxDist);
-          if (hash(i * 1000 + j) < connectionChance * 0.4) {
-            connections.push({ start: node.clone(), end: other.clone(), phase: hash(i + j * 1000) * Math.PI * 2 });
-          }
+    for (let i = 0; i < nodes.length && connCount < connectionCount; i++) {
+      const neighbors: { node: THREE.Vector3; dist: number }[] = [];
+      
+      for (let j = i + 1; j < nodes.length; j++) {
+        const dist = nodes[i].distanceTo(nodes[j]);
+        if (dist < maxDist && dist > 0.1) {
+          neighbors.push({ node: nodes[j], dist });
         }
       }
+
+      neighbors.sort((a, b) => a.dist - b.dist);
+      const connectTo = neighbors.slice(0, 3);
+
+      for (const neighbor of connectTo) {
+        if (connCount >= connectionCount) break;
+        
+        const start = nodes[i];
+        const end = neighbor.node;
+
+        positions.push(start.x, start.y, start.z);
+        positions.push(end.x, end.y, end.z);
+
+        const col = colors.primary.clone().lerp(colors.secondary, Math.random() * 0.5);
+        lineColors.push(col.r, col.g, col.b);
+        lineColors.push(col.r * 0.3, col.g * 0.3, col.b * 0.3);
+
+        connections.push({
+          start: start.clone(),
+          end: end.clone(),
+          phase: Math.random() * Math.PI * 2,
+          length: neighbor.dist,
+        });
+
+        pulsePositions.push(start.x, start.y, start.z);
+        pulseColors.push(col.r, col.g, col.b);
+
+        connCount++;
+      }
     }
-    
-    const posArray = new Float32Array(connections.length * 6);
-    const colArray = new Float32Array(connections.length * 6);
-    
-    for (let i = 0; i < connections.length; i++) {
-      const conn = connections[i];
-      posArray[i * 6] = conn.start.x;
-      posArray[i * 6 + 1] = conn.start.y;
-      posArray[i * 6 + 2] = conn.start.z;
-      posArray[i * 6 + 3] = conn.end.x;
-      posArray[i * 6 + 4] = conn.end.y;
-      posArray[i * 6 + 5] = conn.end.z;
-      
-      const col = config.primary.clone().lerp(config.secondary, hash(i * 73));
-      colArray[i * 6] = col.r * 0.5;
-      colArray[i * 6 + 1] = col.g * 0.5;
-      colArray[i * 6 + 2] = col.b * 0.5;
-      colArray[i * 6 + 3] = col.r * 0.2;
-      colArray[i * 6 + 4] = col.g * 0.2;
-      colArray[i * 6 + 5] = col.b * 0.2;
-    }
-    
+
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(posArray, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(colArray, 3));
-    
-    return { geometry: geo, connectionData: connections };
-  }, [count, config]);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(lineColors, 3));
+
+    const pulseGeo = new THREE.BufferGeometry();
+    pulseGeo.setAttribute("position", new THREE.Float32BufferAttribute(pulsePositions, 3));
+    pulseGeo.setAttribute("color", new THREE.Float32BufferAttribute(pulseColors, 3));
+
+    return { geometry: geo, pulseGeometry: pulseGeo, connectionData: connections };
+  }, [connectionCount, colors, noise3D]);
+
+  const targetCogState = useRef(cogState);
+  useEffect(() => {
+    targetCogState.current = cogState;
+  }, [cogState]);
 
   useFrame((state) => {
-    if (!linesRef.current) return;
     const time = state.clock.elapsedTime;
-    const positions = linesRef.current.geometry.attributes.position as THREE.BufferAttribute;
-    const colors = linesRef.current.geometry.attributes.color as THREE.BufferAttribute;
-    const breathe = 1 + Math.sin(time * 0.5) * 0.02;
+    const cog = targetCogState.current;
 
-    for (let i = 0; i < connectionData.length; i++) {
-      const conn = connectionData[i];
-      positions.array[i * 6] = conn.start.x * breathe;
-      positions.array[i * 6 + 1] = conn.start.y * breathe;
-      positions.array[i * 6 + 2] = conn.start.z * breathe;
-      positions.array[i * 6 + 3] = conn.end.x * breathe;
-      positions.array[i * 6 + 4] = conn.end.y * breathe;
-      positions.array[i * 6 + 5] = conn.end.z * breathe;
-      
-      const pulsePos = (time * config.pulseSpeed * 0.5 + conn.phase) % 1;
-      const pulseIntensity = Math.exp(-Math.pow(pulsePos - 0.5, 2) * 20);
-      const baseIntensity = 0.3 + Math.sin(time * 0.8 + conn.phase) * 0.15;
-      const intensity = baseIntensity + pulseIntensity * 0.7;
-      
-      const col = config.primary.clone().lerp(config.accent, pulseIntensity * 0.5);
-      colors.array[i * 6] = col.r * intensity;
-      colors.array[i * 6 + 1] = col.g * intensity;
-      colors.array[i * 6 + 2] = col.b * intensity;
-      colors.array[i * 6 + 3] = col.r * intensity * 0.4;
-      colors.array[i * 6 + 4] = col.g * intensity * 0.4;
-      colors.array[i * 6 + 5] = col.b * intensity * 0.4;
+    if (linesRef.current) {
+      const positions = linesRef.current.geometry.attributes.position as THREE.BufferAttribute;
+      const colorsAttr = linesRef.current.geometry.attributes.color as THREE.BufferAttribute;
+      const breathing = Math.sin(time * cog.breathingRate) * 0.02 + 1.0;
+
+      for (let i = 0; i < connectionData.length; i++) {
+        const { start, end, phase } = connectionData[i];
+        
+        const pulse = Math.sin(time * cog.signalSpeed * 1.5 + phase) * 0.5 + 0.5;
+        const intensity = 0.2 + pulse * 0.8 * cog.connectionDensity;
+
+        positions.array[i * 6] = start.x * breathing;
+        positions.array[i * 6 + 1] = start.y * breathing;
+        positions.array[i * 6 + 2] = start.z * breathing;
+        positions.array[i * 6 + 3] = end.x * breathing;
+        positions.array[i * 6 + 4] = end.y * breathing;
+        positions.array[i * 6 + 5] = end.z * breathing;
+
+        const col = colors.primary.clone().lerp(colors.accent, pulse * 0.5);
+        colorsAttr.array[i * 6] = col.r * intensity;
+        colorsAttr.array[i * 6 + 1] = col.g * intensity;
+        colorsAttr.array[i * 6 + 2] = col.b * intensity;
+        colorsAttr.array[i * 6 + 3] = col.r * intensity * 0.2;
+        colorsAttr.array[i * 6 + 4] = col.g * intensity * 0.2;
+        colorsAttr.array[i * 6 + 5] = col.b * intensity * 0.2;
+      }
+      positions.needsUpdate = true;
+      colorsAttr.needsUpdate = true;
     }
-    
-    positions.needsUpdate = true;
-    colors.needsUpdate = true;
+
+    if (pulsesRef.current && showPulses) {
+      const positions = pulsesRef.current.geometry.attributes.position as THREE.BufferAttribute;
+      const breathing = Math.sin(time * cog.breathingRate) * 0.02 + 1.0;
+
+      for (let i = 0; i < connectionData.length; i++) {
+        const { start, end, phase, length } = connectionData[i];
+        
+        const t = ((time * cog.signalSpeed + phase) % (Math.PI * 2)) / (Math.PI * 2);
+        const dir = end.clone().sub(start);
+        const pos = start.clone().add(dir.multiplyScalar(t));
+
+        positions.array[i * 3] = pos.x * breathing;
+        positions.array[i * 3 + 1] = pos.y * breathing;
+        positions.array[i * 3 + 2] = pos.z * breathing;
+      }
+      positions.needsUpdate = true;
+    }
   });
 
   return (
-    <lineSegments ref={linesRef} geometry={geometry}>
-      <lineBasicMaterial vertexColors transparent opacity={0.7} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
-    </lineSegments>
+    <group>
+      <lineSegments ref={linesRef} geometry={geometry}>
+        <lineBasicMaterial
+          vertexColors
+          transparent
+          opacity={0.5}
+          toneMapped={false}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </lineSegments>
+      
+      {showPulses && (
+        <points ref={pulsesRef} geometry={pulseGeometry}>
+          <pointsMaterial
+            vertexColors
+            size={0.04}
+            transparent
+            opacity={0.9}
+            toneMapped={false}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </points>
+      )}
+    </group>
   );
 }
 
-function TravelingPulses({ mode }: { mode: string }) {
-  const pointsRef = useRef<THREE.Points>(null);
-  const config = modeConfigs[mode as keyof typeof modeConfigs];
-  const pulseCount = 150;
-
-  const { paths, phases, speeds } = useMemo(() => {
-    const pathsArr: { start: THREE.Vector3; end: THREE.Vector3 }[] = [];
-    const phasesArr = new Float32Array(pulseCount);
-    const speedsArr = new Float32Array(pulseCount);
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    
-    for (let i = 0; i < pulseCount; i++) {
-      const t1 = hash(i * 7);
-      const theta1 = goldenAngle * (i * 5) + hash(i) * 0.2;
-      const phi1 = Math.acos(1 - 2 * t1);
-      const start = getOrganicBrainPosition(theta1, phi1, 1.7 + hash(i * 11) * 0.4, hash(i));
-      
-      const t2 = hash(i * 13 + 100);
-      const theta2 = goldenAngle * (i * 5 + 3) + hash(i + 50) * 0.2;
-      const phi2 = Math.acos(1 - 2 * t2);
-      const end = getOrganicBrainPosition(theta2, phi2, 1.7 + hash(i * 17) * 0.4, hash(i + 100));
-      
-      pathsArr.push({ start, end });
-      phasesArr[i] = hash(i * 23) * Math.PI * 2;
-      speedsArr[i] = 0.3 + hash(i * 29) * 0.5;
-    }
-    
-    return { paths: pathsArr, phases: phasesArr, speeds: speedsArr };
-  }, [pulseCount]);
-
-  const positions = useMemo(() => new Float32Array(pulseCount * 3), [pulseCount]);
-  const colors = useMemo(() => {
-    const arr = new Float32Array(pulseCount * 3);
-    for (let i = 0; i < pulseCount; i++) {
-      const col = config.accent.clone();
-      arr[i * 3] = col.r;
-      arr[i * 3 + 1] = col.g;
-      arr[i * 3 + 2] = col.b;
-    }
-    return arr;
-  }, [pulseCount, config]);
-
-  useFrame((state) => {
-    if (!pointsRef.current) return;
-    const time = state.clock.elapsedTime;
-    const posAttr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
-    const breathe = 1 + Math.sin(time * 0.5) * 0.02;
-
-    for (let i = 0; i < pulseCount; i++) {
-      const path = paths[i];
-      const t = ((time * speeds[i] * config.pulseSpeed + phases[i]) % 1);
-      const smoothT = t * t * (3 - 2 * t);
-      
-      posAttr.array[i * 3] = THREE.MathUtils.lerp(path.start.x, path.end.x, smoothT) * breathe;
-      posAttr.array[i * 3 + 1] = THREE.MathUtils.lerp(path.start.y, path.end.y, smoothT) * breathe;
-      posAttr.array[i * 3 + 2] = THREE.MathUtils.lerp(path.start.z, path.end.z, smoothT) * breathe;
-    }
-    
-    posAttr.needsUpdate = true;
-  });
-
-  return (
-    <points ref={pointsRef}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" count={pulseCount} array={positions} itemSize={3} />
-        <bufferAttribute attach="attributes-color" count={pulseCount} array={colors} itemSize={3} />
-      </bufferGeometry>
-      <pointsMaterial size={0.06} vertexColors transparent opacity={0.9} sizeAttenuation toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
-    </points>
-  );
-}
-
-function InnerGlow({ mode }: { mode: string }) {
+function CoreGlow({ mode, cogState }: { mode: string; cogState: CognitiveState }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const config = modeConfigs[mode as keyof typeof modeConfigs];
+  const colors = modeColors[mode as keyof typeof modeColors];
 
   useFrame((state) => {
     if (!meshRef.current) return;
-    const pulse = 1 + Math.sin(state.clock.elapsedTime * 0.3) * 0.05;
+    const time = state.clock.elapsedTime;
+    const pulse = Math.sin(time * cogState.breathingRate * 0.5) * 0.08 + 1.0;
     meshRef.current.scale.setScalar(pulse);
   });
 
   return (
     <mesh ref={meshRef}>
-      <sphereGeometry args={[1.2, 32, 32]} />
-      <meshBasicMaterial color={config.primary} transparent opacity={0.04} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.BackSide} />
+      <sphereGeometry args={[0.6, 32, 32]} />
+      <meshBasicMaterial
+        color={colors.core}
+        transparent
+        opacity={0.06}
+        toneMapped={false}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
     </mesh>
   );
 }
 
 export function NeuralBrain({ mode, showSynapses = true, showPulses = true }: NeuralBrainProps) {
   const groupRef = useRef<THREE.Group>(null);
+  const cogState = cognitiveStates[mode];
 
-  useFrame((state) => {
+  const animatedCogState = useRef({ ...cogState });
+  
+  useFrame((state, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.1) * 0.1;
-      groupRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.08) * 0.05;
+      groupRef.current.rotation.y += delta * 0.02;
     }
+
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+    const t = Math.min(delta * 2, 1);
+    
+    animatedCogState.current.focusLevel = lerp(animatedCogState.current.focusLevel, cogState.focusLevel, t);
+    animatedCogState.current.stressLevel = lerp(animatedCogState.current.stressLevel, cogState.stressLevel, t);
+    animatedCogState.current.calmLevel = lerp(animatedCogState.current.calmLevel, cogState.calmLevel, t);
+    animatedCogState.current.chaosFactor = lerp(animatedCogState.current.chaosFactor, cogState.chaosFactor, t);
+    animatedCogState.current.noiseIntensity = lerp(animatedCogState.current.noiseIntensity, cogState.noiseIntensity, t);
+    animatedCogState.current.breathingRate = lerp(animatedCogState.current.breathingRate, cogState.breathingRate, t);
+    animatedCogState.current.scatterFactor = lerp(animatedCogState.current.scatterFactor, cogState.scatterFactor, t);
+    animatedCogState.current.signalSpeed = lerp(animatedCogState.current.signalSpeed, cogState.signalSpeed, t);
+    animatedCogState.current.connectionDensity = lerp(animatedCogState.current.connectionDensity, cogState.connectionDensity, t);
   });
 
   return (
     <group ref={groupRef}>
-      <InnerGlow mode={mode} />
-      <Neurons mode={mode} nodeCount={4500} />
-      {showSynapses && <Synapses mode={mode} count={700} />}
-      {showPulses && <TravelingPulses mode={mode} />}
+      <CoreGlow mode={mode} cogState={animatedCogState.current} />
+      <OrganicNeurons mode={mode} cogState={animatedCogState.current} nodeCount={4000} />
+      {showSynapses && (
+        <Synapses 
+          mode={mode} 
+          cogState={animatedCogState.current} 
+          showPulses={showPulses}
+          connectionCount={600} 
+        />
+      )}
     </group>
   );
 }
