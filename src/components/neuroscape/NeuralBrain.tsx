@@ -3,14 +3,14 @@
 import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { CognitiveState, CognitiveMode, modeTargets, lerpState } from "@/lib/cognitive-state";
+import { CognitiveState, CognitiveMode, modeTargets, lerpState, modeColors } from "@/lib/cognitive-state";
 
 interface NeuralBrainProps {
   mode: CognitiveMode;
   onStateUpdate?: (state: CognitiveState) => void;
 }
 
-const PARTICLE_COUNT = 4000;
+const PARTICLE_COUNT = 5000;
 
 function generateBrainPositions(): THREE.Vector3[] {
   const positions: THREE.Vector3[] = [];
@@ -71,61 +71,41 @@ function generateBrainPositions(): THREE.Vector3[] {
     }
   }
 
-  const fissureCount = 200;
-  for (let i = 0; i < fissureCount; i++) {
-    const t = Math.random();
-    const y = (t - 0.5) * 0.8;
-    const z = (Math.random() - 0.5) * 1.2;
-    const x = (Math.random() - 0.5) * 0.06;
-    
-    if (positions.length < PARTICLE_COUNT + fissureCount) {
-      positions.push(new THREE.Vector3(x, y, z));
-    }
-  }
-
   return positions.slice(0, PARTICLE_COUNT);
 }
 
 export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const groupRef = useRef<THREE.Group>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   
   const currentState = useRef<CognitiveState>({ ...modeTargets.calm });
   const targetState = useRef<CognitiveState>({ ...modeTargets[mode] });
+  const currentColor = useRef(new THREE.Color(modeColors.calm));
+  const targetColor = useRef(new THREE.Color(modeColors[mode]));
   
   const currentPositions = useRef<THREE.Vector3[]>([]);
 
   const basePositions = useMemo(() => generateBrainPositions(), []);
 
-  const clusterOffsets = useMemo(() => {
-    const offsets: THREE.Vector3[] = [];
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const clusterAngle = Math.random() * Math.PI * 2;
-      const clusterDist = 0.2 + Math.random() * 0.4;
-      offsets.push(new THREE.Vector3(
-        Math.cos(clusterAngle) * clusterDist,
-        (Math.random() - 0.5) * 0.3,
-        Math.sin(clusterAngle) * clusterDist
-      ));
-    }
-    return offsets;
-  }, []);
-
-  const orbitData = useMemo(() => {
+  const particleData = useMemo(() => {
     return Array.from({ length: PARTICLE_COUNT }, () => ({
-      radius: 0.05 + Math.random() * 0.15,
-      speed: 0.5 + Math.random() * 1.5,
       phase: Math.random() * Math.PI * 2,
-      axis: new THREE.Vector3(
+      orbitRadius: 0.05 + Math.random() * 0.2,
+      orbitSpeed: 0.3 + Math.random() * 2,
+      orbitPhase: Math.random() * Math.PI * 2,
+      waveOffset: Math.random() * Math.PI * 2,
+      chaosOffset: new THREE.Vector3(
+        (Math.random() - 0.5) * 2,
+        (Math.random() - 0.5) * 2,
+        (Math.random() - 0.5) * 2
+      ),
+      clusterDir: new THREE.Vector3(
         Math.random() - 0.5,
         Math.random() - 0.5,
         Math.random() - 0.5
-      ).normalize()
+      ).normalize().multiplyScalar(0.3 + Math.random() * 0.4),
     }));
-  }, []);
-
-  const phases = useMemo(() => {
-    return Array.from({ length: PARTICLE_COUNT }, () => Math.random() * Math.PI * 2);
   }, []);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -138,65 +118,79 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
 
   useEffect(() => {
     targetState.current = { ...modeTargets[mode] };
+    targetColor.current = new THREE.Color(modeColors[mode]);
   }, [mode]);
 
   useFrame((state, delta) => {
     const time = state.clock.elapsedTime;
     
-    currentState.current = lerpState(currentState.current, targetState.current, delta * 2);
+    currentState.current = lerpState(currentState.current, targetState.current, delta * 2.5);
     const s = currentState.current;
+
+    currentColor.current.lerp(targetColor.current, delta * 3);
+    if (materialRef.current) {
+      materialRef.current.color.copy(currentColor.current);
+      materialRef.current.opacity = 0.6 + s.glow * 0.4;
+    }
 
     if (onStateUpdate) {
       onStateUpdate({ ...s });
     }
 
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.03;
+      groupRef.current.rotation.y += delta * (0.02 + s.chaos * 0.05);
     }
 
     if (!meshRef.current) return;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const base = basePositions[i];
-      const phase = phases[i];
-      const clusterOff = clusterOffsets[i];
-      const orbit = orbitData[i];
+      const data = particleData[i];
 
-      const breathe = Math.sin(time * 0.5 + phase * 0.3) * 0.02 * s.pulse;
+      const breathe = Math.sin(time * (0.3 + s.pulse * 0.5) + data.phase) * 0.03 * (0.5 + s.pulse);
 
-      const clumpX = clusterOff.x * s.clumpiness;
-      const clumpY = clusterOff.y * s.clumpiness;
-      const clumpZ = clusterOff.z * s.clumpiness;
+      const waveX = Math.sin(time * 0.8 + data.waveOffset + base.y * 5) * 0.08 * s.wave;
+      const waveY = Math.cos(time * 0.6 + data.waveOffset + base.x * 4) * 0.05 * s.wave;
+      const waveZ = Math.sin(time * 0.7 + data.waveOffset + base.z * 6) * 0.06 * s.wave;
+
+      const orbitAngle = time * data.orbitSpeed + data.orbitPhase;
+      const orbitX = Math.cos(orbitAngle) * data.orbitRadius * s.orbit;
+      const orbitY = Math.sin(orbitAngle * 0.7) * data.orbitRadius * s.orbit * 0.6;
+      const orbitZ = Math.sin(orbitAngle) * data.orbitRadius * s.orbit;
+
+      const chaosTime = time * (1 + s.chaos);
+      const chaosX = Math.sin(chaosTime * 2.3 + data.chaosOffset.x * 10) * 0.15 * s.chaos;
+      const chaosY = Math.cos(chaosTime * 1.7 + data.chaosOffset.y * 10) * 0.12 * s.chaos;
+      const chaosZ = Math.sin(chaosTime * 1.9 + data.chaosOffset.z * 10) * 0.14 * s.chaos;
+
+      const clumpX = data.clusterDir.x * s.clumpiness;
+      const clumpY = data.clusterDir.y * s.clumpiness;
+      const clumpZ = data.clusterDir.z * s.clumpiness;
 
       const spreadX = base.x * s.spread;
-      const spreadY = base.y * s.spread * 0.5;
+      const spreadY = base.y * s.spread * 0.6;
       const spreadZ = base.z * s.spread;
-
-      const orbitAngle = time * orbit.speed + orbit.phase;
-      const orbitX = Math.cos(orbitAngle) * orbit.radius * s.orbit;
-      const orbitY = Math.sin(orbitAngle * 0.7) * orbit.radius * s.orbit * 0.5;
-      const orbitZ = Math.sin(orbitAngle) * orbit.radius * s.orbit;
 
       const scale = s.scale + breathe;
 
-      const targetX = base.x * scale + clumpX + spreadX + orbitX;
-      const targetY = base.y * scale + clumpY + spreadY + orbitY;
-      const targetZ = base.z * scale + clumpZ + spreadZ + orbitZ;
+      const targetX = base.x * scale + spreadX + clumpX + orbitX + waveX + chaosX;
+      const targetY = base.y * scale + spreadY + clumpY + orbitY + waveY + chaosY;
+      const targetZ = base.z * scale + spreadZ + clumpZ + orbitZ + waveZ + chaosZ;
 
       if (!currentPositions.current[i]) {
         currentPositions.current[i] = new THREE.Vector3(targetX, targetY, targetZ);
       }
 
       const pos = currentPositions.current[i];
-      const lerpSpeed = 3;
+      const lerpSpeed = 4;
       pos.x += (targetX - pos.x) * delta * lerpSpeed;
       pos.y += (targetY - pos.y) * delta * lerpSpeed;
       pos.z += (targetZ - pos.z) * delta * lerpSpeed;
 
       dummy.position.copy(pos);
 
-      const pulseAmt = Math.sin(time * (0.5 + s.pulse) + phase) * 0.2 * s.pulse + 0.9;
-      const size = 0.013 * pulseAmt;
+      const pulseAmt = Math.sin(time * (0.8 + s.pulse * 2) + data.phase) * 0.3 * s.pulse + 1;
+      const size = 0.012 * pulseAmt * (0.8 + s.glow * 0.4);
       dummy.scale.setScalar(size);
 
       dummy.updateMatrix();
@@ -211,6 +205,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
       <instancedMesh ref={meshRef} args={[undefined, undefined, PARTICLE_COUNT]}>
         <sphereGeometry args={[1, 6, 6]} />
         <meshBasicMaterial
+          ref={materialRef}
           color="#00ccff"
           transparent
           opacity={0.85}
