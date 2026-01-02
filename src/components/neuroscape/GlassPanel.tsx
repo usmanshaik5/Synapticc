@@ -95,28 +95,26 @@ export function ModeButton({
   const isActive = mode === currentMode;
 
   return (
-    <motion.button
+    <button
       onClick={onClick}
       className={`
-        w-full py-3 px-4 rounded-xl mb-2
-        text-xs uppercase tracking-widest font-medium
-        transition-all duration-300
-        border
-        ${
-          isActive
-            ? "border-white/30 bg-white/10"
-            : "border-white/5 bg-white/5 hover:bg-white/10"
-        }
-      `}
+          w-full py-3 px-4 rounded-xl mb-2
+          text-xs uppercase tracking-widest font-medium
+          transition-all duration-200
+          border
+          ${
+            isActive
+              ? "border-white/30 bg-white/10"
+              : "border-white/5 bg-white/5 hover:bg-white/10"
+          }
+        `}
       style={{
         color: isActive ? color : "rgba(255,255,255,0.5)",
         boxShadow: isActive ? `0 0 20px ${color}30` : "none",
       }}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
     >
       {mode}
-    </motion.button>
+    </button>
   );
 }
 
