@@ -92,6 +92,8 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   
   const currentState = useRef<CognitiveState>({ ...modeTargets.calm });
   const targetState = useRef<CognitiveState>({ ...modeTargets[mode] });
+  
+  const currentPositions = useRef<THREE.Vector3[]>([]);
 
   const basePositions = useMemo(() => generateBrainPositions(), []);
 
@@ -99,10 +101,10 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
     const offsets: THREE.Vector3[] = [];
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const clusterAngle = Math.floor(Math.random() * 8) * (Math.PI / 4);
-      const clusterDist = 0.2 + Math.random() * 0.3;
+      const clusterDist = 0.15 + Math.random() * 0.25;
       offsets.push(new THREE.Vector3(
         Math.cos(clusterAngle) * clusterDist,
-        (Math.random() - 0.5) * 0.2,
+        (Math.random() - 0.5) * 0.15,
         Math.sin(clusterAngle) * clusterDist
       ));
     }
@@ -116,13 +118,19 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useEffect(() => {
+    if (currentPositions.current.length === 0) {
+      currentPositions.current = basePositions.map(p => p.clone());
+    }
+  }, [basePositions]);
+
+  useEffect(() => {
     targetState.current = { ...modeTargets[mode] };
   }, [mode]);
 
   useFrame((state, delta) => {
     const time = state.clock.elapsedTime;
     
-    currentState.current = lerpState(currentState.current, targetState.current, delta * 2);
+    currentState.current = lerpState(currentState.current, targetState.current, delta * 0.8);
     const s = currentState.current;
 
     if (onStateUpdate) {
@@ -130,7 +138,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
     }
 
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.05;
+      groupRef.current.rotation.y += delta * 0.03;
     }
 
     if (!meshRef.current) return;
@@ -140,11 +148,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
       const phase = phases[i];
       const clusterOff = clusterOffsets[i];
 
-      const breathe = Math.sin(time * s.speed + phase * 0.5) * 0.02;
-      
-      const jitterX = Math.sin(time * 8 * s.speed + phase) * s.jitter;
-      const jitterY = Math.cos(time * 7 * s.speed + phase * 1.2) * s.jitter;
-      const jitterZ = Math.sin(time * 6 * s.speed + phase * 0.8) * s.jitter;
+      const breathe = Math.sin(time * 0.4 + phase * 0.3) * 0.015;
 
       const clumpX = clusterOff.x * s.clumpiness;
       const clumpY = clusterOff.y * s.clumpiness;
@@ -156,14 +160,23 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
 
       const scale = s.scale + breathe;
 
-      dummy.position.set(
-        base.x * scale + jitterX + clumpX + spreadX,
-        base.y * scale + jitterY + clumpY + spreadY,
-        base.z * scale + jitterZ + clumpZ + spreadZ
-      );
+      const targetX = base.x * scale + clumpX + spreadX;
+      const targetY = base.y * scale + clumpY + spreadY;
+      const targetZ = base.z * scale + clumpZ + spreadZ;
 
-      const pulse = Math.sin(time * s.speed * 2 + phase) * 0.3 + 0.7;
-      const size = 0.012 + pulse * 0.004;
+      if (!currentPositions.current[i]) {
+        currentPositions.current[i] = new THREE.Vector3(targetX, targetY, targetZ);
+      }
+
+      const pos = currentPositions.current[i];
+      pos.x += (targetX - pos.x) * delta * 1.5;
+      pos.y += (targetY - pos.y) * delta * 1.5;
+      pos.z += (targetZ - pos.z) * delta * 1.5;
+
+      dummy.position.copy(pos);
+
+      const pulse = Math.sin(time * 0.5 + phase) * 0.15 + 0.85;
+      const size = 0.013 * pulse;
       dummy.scale.setScalar(size);
 
       dummy.updateMatrix();
