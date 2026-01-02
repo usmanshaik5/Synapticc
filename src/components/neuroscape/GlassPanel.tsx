@@ -56,11 +56,7 @@ export function MetricDisplay({
   const percentage = (value / maxValue) * 100;
 
   return (
-    <motion.div
-      className="mb-4"
-      whileHover={{ scale: 1.02 }}
-      transition={{ type: "spring", stiffness: 400 }}
-    >
+    <div className="mb-4">
       <div className="flex justify-between items-center mb-2">
         <span className="text-xs uppercase tracking-widest text-white/60 font-light">
           {label}
@@ -76,10 +72,10 @@ export function MetricDisplay({
           style={{ background: `linear-gradient(90deg, ${color}40, ${color})` }}
           initial={{ width: 0 }}
           animate={{ width: `${percentage}%` }}
-          transition={{ duration: 1.5, delay: 2.5, ease: "easeOut" }}
+          transition={{ duration: 0.8, delay: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
         />
       </div>
-    </motion.div>
+    </div>
   );
 }
 
