@@ -2,39 +2,47 @@
 
 import { useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
 import {
   EffectComposer,
   Bloom,
-  ChromaticAberration,
+  DepthOfField,
+  Vignette,
 } from "@react-three/postprocessing";
-import { BlendFunction } from "postprocessing";
 import { NeuralBrain } from "./NeuralBrain";
 import * as THREE from "three";
 
 interface SceneProps {
   mode: "calm" | "focus" | "stress" | "learning";
+  showSynapses?: boolean;
+  showPulses?: boolean;
 }
 
-function CameraRig() {
+function SlowOrbitCamera() {
   const { camera } = useThree();
-  const targetPosition = useRef(new THREE.Vector3(0, 0, 6));
+  const target = useRef(new THREE.Vector3(0, 0, 0));
+  const angle = useRef(0);
   
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    targetPosition.current.x = Math.sin(t * 0.1) * 0.5;
-    targetPosition.current.y = Math.cos(t * 0.15) * 0.3;
     
-    camera.position.lerp(targetPosition.current, 0.02);
-    camera.lookAt(0, 0, 0);
+    angle.current = t * 0.05;
+    const radius = 5.5 + Math.sin(t * 0.1) * 0.3;
+    const height = Math.sin(t * 0.08) * 0.4;
+    
+    const targetX = Math.sin(angle.current) * radius;
+    const targetZ = Math.cos(angle.current) * radius;
+    const targetY = height;
+    
+    camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.01);
+    camera.lookAt(target.current);
   });
 
   return null;
 }
 
-function AmbientParticles({ mode }: { mode: string }) {
+function AmbientDust({ mode }: { mode: string }) {
   const pointsRef = useRef<THREE.Points>(null);
-  const count = 800;
+  const count = 400;
 
   const modeColors: Record<string, THREE.Color> = {
     calm: new THREE.Color("#00d4ff"),
@@ -43,41 +51,27 @@ function AmbientParticles({ mode }: { mode: string }) {
     learning: new THREE.Color("#ffd700"),
   };
 
-  const positions = useRef<Float32Array>();
-  const velocities = useRef<Float32Array>();
-  
-  if (!positions.current) {
-    positions.current = new Float32Array(count * 3);
-    velocities.current = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions.current[i * 3] = (Math.random() - 0.5) * 20;
-      positions.current[i * 3 + 1] = (Math.random() - 0.5) * 20;
-      positions.current[i * 3 + 2] = (Math.random() - 0.5) * 20;
-      velocities.current[i * 3] = (Math.random() - 0.5) * 0.002;
-      velocities.current[i * 3 + 1] = (Math.random() - 0.5) * 0.002;
-      velocities.current[i * 3 + 2] = (Math.random() - 0.5) * 0.002;
-    }
-  }
+  const { positions, velocities } = useRef({
+    positions: new Float32Array(count * 3).map(() => (Math.random() - 0.5) * 15),
+    velocities: new Float32Array(count * 3).map(() => (Math.random() - 0.5) * 0.001),
+  }).current;
 
   useFrame(() => {
-    if (!pointsRef.current || !positions.current || !velocities.current) return;
+    if (!pointsRef.current) return;
     
     const posAttr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
     
     for (let i = 0; i < count; i++) {
-      positions.current[i * 3] += velocities.current[i * 3];
-      positions.current[i * 3 + 1] += velocities.current[i * 3 + 1];
-      positions.current[i * 3 + 2] += velocities.current[i * 3 + 2];
-      
       for (let j = 0; j < 3; j++) {
-        if (Math.abs(positions.current[i * 3 + j]) > 10) {
-          velocities.current[i * 3 + j] *= -1;
+        const idx = i * 3 + j;
+        positions[idx] += velocities[idx];
+        
+        if (Math.abs(positions[idx]) > 7.5) {
+          velocities[idx] *= -1;
         }
+        
+        posAttr.array[idx] = positions[idx];
       }
-      
-      posAttr.array[i * 3] = positions.current[i * 3];
-      posAttr.array[i * 3 + 1] = positions.current[i * 3 + 1];
-      posAttr.array[i * 3 + 2] = positions.current[i * 3 + 2];
     }
     
     posAttr.needsUpdate = true;
@@ -89,15 +83,15 @@ function AmbientParticles({ mode }: { mode: string }) {
         <bufferAttribute
           attach="attributes-position"
           count={count}
-          array={positions.current}
+          array={positions}
           itemSize={3}
         />
       </bufferGeometry>
       <pointsMaterial
-        size={0.04}
+        size={0.02}
         color={modeColors[mode]}
         transparent
-        opacity={0.6}
+        opacity={0.3}
         sizeAttenuation
         blending={THREE.AdditiveBlending}
         depthWrite={false}
@@ -106,53 +100,50 @@ function AmbientParticles({ mode }: { mode: string }) {
   );
 }
 
-export function Scene({ mode }: SceneProps) {
+export function Scene({ mode, showSynapses = true, showPulses = true }: SceneProps) {
   return (
     <Canvas
-      camera={{ position: [0, 0, 6], fov: 50, near: 0.1, far: 100 }}
+      camera={{ position: [0, 0, 5.5], fov: 45, near: 0.1, far: 50 }}
       dpr={[1.5, 2]}
       gl={{ 
         antialias: true, 
         alpha: false,
         powerPreference: "high-performance",
         stencil: false,
+        depth: true,
       }}
-      style={{ background: "#000408" }}
+      style={{ background: "#000206" }}
     >
-      <color attach="background" args={["#000408"]} />
+      <color attach="background" args={["#000206"]} />
+      <fog attach="fog" args={["#000206", 4, 12]} />
       
-      <ambientLight intensity={0.1} />
-      <pointLight position={[5, 5, 5]} intensity={0.3} color="#00d4ff" />
-      <pointLight position={[-5, -5, -5]} intensity={0.2} color="#0044aa" />
+      <ambientLight intensity={0.05} />
+      <pointLight position={[3, 3, 3]} intensity={0.15} color="#00d4ff" />
+      <pointLight position={[-3, -2, -3]} intensity={0.1} color="#0044aa" />
 
-      <NeuralBrain mode={mode} nodeCount={4000} />
-      <AmbientParticles mode={mode} />
+      <NeuralBrain mode={mode} showSynapses={showSynapses} showPulses={showPulses} />
+      <AmbientDust mode={mode} />
 
-      <CameraRig />
-      <OrbitControls
-        enableZoom={false}
-        enablePan={false}
-        autoRotate
-        autoRotateSpeed={0.2}
-        minPolarAngle={Math.PI / 3}
-        maxPolarAngle={(Math.PI * 2) / 3}
-        dampingFactor={0.05}
-        enableDamping
-      />
+      <SlowOrbitCamera />
 
-      <EffectComposer multisampling={4}>
-        <Bloom
-          intensity={2}
-          luminanceThreshold={0.2}
-          luminanceSmoothing={0.4}
-          mipmapBlur
-          radius={0.8}
+      <EffectComposer multisampling={8}>
+        <DepthOfField
+          focusDistance={0.01}
+          focalLength={0.15}
+          bokehScale={3}
+          height={480}
         />
-        <ChromaticAberration
-          blendFunction={BlendFunction.NORMAL}
-          offset={new THREE.Vector2(0.0003, 0.0003)}
-          radialModulation={false}
-          modulationOffset={0}
+        <Bloom
+          intensity={1.8}
+          luminanceThreshold={0.15}
+          luminanceSmoothing={0.5}
+          mipmapBlur
+          radius={0.85}
+        />
+        <Vignette
+          eskil={false}
+          offset={0.1}
+          darkness={0.8}
         />
       </EffectComposer>
     </Canvas>
