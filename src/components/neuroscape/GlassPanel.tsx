@@ -130,21 +130,19 @@ export function Toggle({ label, enabled, onChange }: ToggleProps) {
       <span className="text-xs uppercase tracking-widest text-white/60 font-light">
         {label}
       </span>
-      <motion.button
+      <button
         onClick={onChange}
         className={`
-          w-10 h-5 rounded-full relative
-          transition-colors duration-300
-          ${enabled ? "bg-cyan-500/50" : "bg-white/10"}
-        `}
-        whileTap={{ scale: 0.95 }}
+            w-10 h-5 rounded-full relative
+            transition-colors duration-200
+            ${enabled ? "bg-cyan-500/50" : "bg-white/10"}
+          `}
       >
-        <motion.div
-          className="w-4 h-4 rounded-full bg-white absolute top-0.5"
-          animate={{ left: enabled ? "calc(100% - 18px)" : "2px" }}
-          transition={{ type: "spring", stiffness: 500, damping: 30 }}
+        <div
+          className="w-4 h-4 rounded-full bg-white absolute top-0.5 transition-all duration-200"
+          style={{ left: enabled ? "calc(100% - 18px)" : "2px" }}
         />
-      </motion.button>
+      </button>
     </div>
   );
 }
