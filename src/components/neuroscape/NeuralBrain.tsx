@@ -68,10 +68,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const currentState = useRef<CognitiveState>({ ...modeTargets[mode] });
   const targetState = useRef<CognitiveState>({ ...modeTargets[mode] });
   const frameCount = useRef(0);
-
-  const neurons = useRef<Neuron[]>([]);
-  const synapses = useRef<Synapse[]>([]);
-  const clusters = useRef<Cluster[]>([]);
+  const initialized = useRef(false);
   
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
@@ -80,8 +77,8 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const pulsePositions = useMemo(() => new Float32Array(MAX_CONNECTIONS * 3), []);
   const pulseColors = useMemo(() => new Float32Array(MAX_CONNECTIONS * 3), []);
 
-  useEffect(() => {
-    clusters.current = [];
+  const { clusters, neurons, synapses } = useMemo(() => {
+    const clustersArr: Cluster[] = [];
     for (let i = 0; i < NUM_CLUSTERS; i++) {
       const theta = (i / NUM_CLUSTERS) * Math.PI * 2;
       const phi = Math.acos(1 - 2 * ((i + 0.5) / NUM_CLUSTERS));
@@ -91,10 +88,10 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
         Math.cos(phi) * r * 0.8,
         Math.sin(phi) * Math.sin(theta) * r
       );
-      clusters.current.push({ center: center.clone(), baseCenter: center.clone() });
+      clustersArr.push({ center: center.clone(), baseCenter: center.clone() });
     }
 
-    neurons.current = [];
+    const neuronsArr: Neuron[] = [];
     for (let i = 0; i < MAX_NEURONS; i++) {
       const basePos = generateBrainShape(noise3D, i, MAX_NEURONS);
       const clusterIndex = i % NUM_CLUSTERS;
