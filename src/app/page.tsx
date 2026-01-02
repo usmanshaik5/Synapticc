@@ -189,12 +189,7 @@ export default function Home() {
             </div>
           </GlassPanel>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 3, duration: 1 }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 text-center"
-          >
+          <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 text-center">
             <p
               className="text-sm text-white/40 tracking-[0.3em] uppercase"
               style={{ fontFamily: "'Orbitron', sans-serif" }}
@@ -204,7 +199,7 @@ export default function Home() {
             <p className="text-xs text-white/20 mt-1 tracking-wider">
               Holographic Mind Interface v1.0
             </p>
-          </motion.div>
+          </div>
 
           <div className="fixed top-0 left-0 right-0 h-24 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-10" />
           <div className="fixed bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-10" />
