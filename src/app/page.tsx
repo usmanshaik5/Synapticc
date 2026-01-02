@@ -87,9 +87,10 @@ export default function Home() {
               Brain State
             </h3>
 
-            <StateBar label="Scale" value={cognitiveState.scale - 0.5} max={0.7} />
-            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.3} />
-            <StateBar label="Clumpiness" value={cognitiveState.clumpiness} max={0.6} />
+            <StateBar label="Scale" value={cognitiveState.scale - 0.5} max={0.8} />
+            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.5} />
+            <StateBar label="Activity" value={cognitiveState.pulse} max={1} />
+            <StateBar label="Motion" value={cognitiveState.orbit} max={1} />
 
             <div className="mt-4 flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
