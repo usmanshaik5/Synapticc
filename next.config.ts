@@ -25,7 +25,10 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     rules: {
-      "*.{jsx,tsx}": {
+      "./src/app/**/*.{jsx,tsx}": {
+        loaders: [LOADER]
+      },
+      "./src/components/ui/**/*.{jsx,tsx}": {
         loaders: [LOADER]
       }
     }
