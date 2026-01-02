@@ -2,50 +2,81 @@
 
 import { useState, useCallback, Suspense } from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CinematicIntro,
   GlassPanel,
-  MetricDisplay,
   ModeButton,
-  Toggle,
 } from "@/components/neuroscape";
+import { CognitiveMode, CognitiveState, modeTargets } from "@/lib/cognitive-state";
 
 const Scene = dynamic(
   () => import("@/components/neuroscape/Scene").then((mod) => mod.Scene),
   { ssr: false }
 );
 
-type Mode = "calm" | "focus" | "stress" | "learning";
-
-const modeColors: Record<Mode, string> = {
-  calm: "#00d4ff",
-  focus: "#ffffff",
-  stress: "#ff4444",
-  learning: "#ffd700",
+const modeDescriptions: Record<CognitiveMode, { label: string; description: string }> = {
+  calm: { label: "Calm", description: "Reduced activity, rhythmic patterns" },
+  focus: { label: "Focus", description: "Clustered neurons, aligned signals" },
+  stress: { label: "Stress", description: "Scattered network, chaotic signals" },
+  learning: { label: "Learning", description: "Growing connections, expanding network" },
+  creativity: { label: "Creativity", description: "Branching paths, multi-directional flow" },
 };
 
-const modeMetrics: Record<
-  Mode,
-  { thought: number; focus: number; stress: number; emotion: string }
-> = {
-  calm: { thought: 45, focus: 60, stress: 15, emotion: "Serene" },
-  focus: { thought: 85, focus: 95, stress: 30, emotion: "Concentrated" },
-  stress: { thought: 92, focus: 40, stress: 88, emotion: "Overwhelmed" },
-  learning: { thought: 78, focus: 75, stress: 25, emotion: "Curious" },
-};
+function StructuralMetric({ label, value, max, unit = "" }: { label: string; value: number; max: number; unit?: string }) {
+  const percentage = Math.min(100, (value / max) * 100);
+  
+  return (
+    <div className="mb-4">
+      <div className="flex justify-between items-center mb-1">
+        <span className="text-xs uppercase tracking-widest text-white/50">{label}</span>
+        <span className="text-sm font-mono text-cyan-400">
+          {typeof value === "number" ? (value % 1 === 0 ? value.toLocaleString() : value.toFixed(2)) : value}{unit}
+        </span>
+      </div>
+      <div className="h-1 bg-white/10 rounded-full overflow-hidden">
+        <motion.div
+          className="h-full bg-gradient-to-r from-cyan-600 to-cyan-400"
+          initial={{ width: 0 }}
+          animate={{ width: `${percentage}%` }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function StateIndicator({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {
+  const color = warning ? "text-orange-400" : "text-cyan-400";
+  const bgColor = warning ? "bg-orange-400" : "bg-cyan-400";
+  
+  return (
+    <div className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+      <span className="text-xs uppercase tracking-wider text-white/40">{label}</span>
+      <div className="flex items-center gap-2">
+        <div className="w-16 h-1 bg-white/10 rounded-full overflow-hidden">
+          <div className={`h-full ${bgColor} transition-all duration-300`} style={{ width: `${value * 100}%` }} />
+        </div>
+        <span className={`text-xs font-mono ${color}`}>{(value * 100).toFixed(0)}%</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const [showIntro, setShowIntro] = useState(true);
-  const [mode, setMode] = useState<Mode>("calm");
-  const [showSynapses, setShowSynapses] = useState(true);
-  const [showPulses, setShowPulses] = useState(true);
+  const [mode, setMode] = useState<CognitiveMode>("calm");
+  const [cognitiveState, setCognitiveState] = useState<CognitiveState>(modeTargets.calm);
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);
   }, []);
 
-  const metrics = modeMetrics[mode];
+  const handleStateUpdate = useCallback((state: CognitiveState) => {
+    setCognitiveState(state);
+  }, []);
+
+  const modeInfo = modeDescriptions[mode];
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-black">
@@ -63,58 +94,54 @@ export default function Home() {
                 </div>
               }
             >
-              <Scene mode={mode} showSynapses={showSynapses} showPulses={showPulses} />
+              <Scene mode={mode} onStateUpdate={handleStateUpdate} />
             </Suspense>
           </div>
 
           <GlassPanel position="left">
             <h3
               className="text-lg font-semibold mb-6 tracking-widest uppercase"
-              style={{
-                fontFamily: "'Orbitron', sans-serif",
-                color: modeColors[mode],
-              }}
+              style={{ fontFamily: "'Orbitron', sans-serif", color: "#00aaff" }}
             >
-              Neural Activity
+              Structural Metrics
             </h3>
 
-            <MetricDisplay
-              label="Thought Activity"
-              value={metrics.thought}
-              color={modeColors[mode]}
+            <StructuralMetric 
+              label="Active Neurons" 
+              value={cognitiveState.neuronCount} 
+              max={5000}
             />
-            <MetricDisplay
-              label="Focus Level"
-              value={metrics.focus}
-              color={modeColors[mode]}
+            <StructuralMetric 
+              label="Connection Density" 
+              value={cognitiveState.connectionDensity * 100} 
+              max={100}
+              unit="%"
             />
-            <MetricDisplay
-              label="Stress Index"
-              value={metrics.stress}
-              color={mode === "stress" ? "#ff4444" : modeColors[mode]}
+            <StructuralMetric 
+              label="Signal Speed" 
+              value={cognitiveState.signalSpeed} 
+              max={2}
+              unit="x"
+            />
+            <StructuralMetric 
+              label="Spatial Distribution" 
+              value={cognitiveState.spatialDistribution} 
+              max={1.5}
+              unit="x"
             />
 
             <div className="mt-6 pt-4 border-t border-white/10">
-              <div className="flex justify-between items-center">
-                <span className="text-xs uppercase tracking-widest text-white/60">
-                  Emotional State
-                </span>
-                <span
-                  className="text-sm font-medium"
-                  style={{ color: modeColors[mode] }}
-                >
-                  {metrics.emotion}
-                </span>
-              </div>
+              <h4 className="text-xs uppercase tracking-widest text-white/40 mb-3">Network State</h4>
+              <StateIndicator label="Stability" value={cognitiveState.networkStability} />
+              <StateIndicator label="Chaos" value={cognitiveState.chaosFactor} warning={cognitiveState.chaosFactor > 0.5} />
+              <StateIndicator label="Branching" value={cognitiveState.branchingFactor} />
+              <StateIndicator label="Growth Rate" value={cognitiveState.growthRate} />
             </div>
 
-            <div className="mt-6 flex items-center gap-3">
-              <div
-                className="w-3 h-3 rounded-full animate-pulse"
-                style={{ backgroundColor: modeColors[mode] }}
-              />
-              <span className="text-xs text-white/50 uppercase tracking-wider">
-                Live Neural Feed
+            <div className="mt-4 flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              <span className="text-xs text-white/40 uppercase tracking-wider">
+                Live Structural Data
               </span>
             </div>
           </GlassPanel>
@@ -122,20 +149,22 @@ export default function Home() {
           <GlassPanel position="right">
             <h3
               className="text-lg font-semibold mb-6 tracking-widest uppercase"
-              style={{ fontFamily: "'Orbitron', sans-serif", color: "#00d4ff" }}
+              style={{ fontFamily: "'Orbitron', sans-serif", color: "#00aaff" }}
             >
-              Control Panel
+              Cognitive Mode
             </h3>
 
-            <div className="mb-6">
-              <span className="text-xs uppercase tracking-widest text-white/60 block mb-3">
-                Visualization Mode
-              </span>
+            <div className="mb-6 p-3 rounded-lg bg-white/5 border border-white/10">
+              <div className="text-sm font-medium text-cyan-400 mb-1">{modeInfo.label}</div>
+              <div className="text-xs text-white/50">{modeInfo.description}</div>
+            </div>
+
+            <div className="space-y-2">
               <ModeButton
                 mode="calm"
                 currentMode={mode}
                 onClick={() => setMode("calm")}
-                color="#00d4ff"
+                color="#00aaff"
               />
               <ModeButton
                 mode="focus"
@@ -147,62 +176,55 @@ export default function Home() {
                 mode="stress"
                 currentMode={mode}
                 onClick={() => setMode("stress")}
-                color="#ff4444"
+                color="#ff6644"
               />
               <ModeButton
                 mode="learning"
                 currentMode={mode}
                 onClick={() => setMode("learning")}
-                color="#ffd700"
+                color="#44ff88"
               />
-            </div>
-
-            <div className="pt-4 border-t border-white/10">
-              <span className="text-xs uppercase tracking-widest text-white/60 block mb-4">
-                Visual Toggles
-              </span>
-              <Toggle
-                label="Synapses"
-                enabled={showSynapses}
-                onChange={() => setShowSynapses(!showSynapses)}
-              />
-              <Toggle
-                label="Thought Pulses"
-                enabled={showPulses}
-                onChange={() => setShowPulses(!showPulses)}
+              <ModeButton
+                mode="creativity"
+                currentMode={mode}
+                onClick={() => setMode("creativity")}
+                color="#aa88ff"
               />
             </div>
 
             <div className="mt-6 pt-4 border-t border-white/10">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs uppercase tracking-widest text-white/60">
-                  Neural Density
-                </span>
-                <span className="text-sm font-mono text-cyan-400">3,000</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs uppercase tracking-widest text-white/60">
-                  Cognitive Speed
-                </span>
-                <span className="text-sm font-mono text-cyan-400">60 FPS</span>
+              <h4 className="text-xs uppercase tracking-widest text-white/40 mb-3">Mode Effects</h4>
+              <div className="text-xs text-white/30 space-y-1">
+                <div className="flex justify-between">
+                  <span>Target Neurons:</span>
+                  <span className="text-cyan-400 font-mono">{modeTargets[mode].neuronCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Target Density:</span>
+                  <span className="text-cyan-400 font-mono">{(modeTargets[mode].connectionDensity * 100).toFixed(0)}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Signal Bias:</span>
+                  <span className="text-cyan-400 font-mono">{(modeTargets[mode].signalDirectionBias * 100).toFixed(0)}%</span>
+                </div>
               </div>
             </div>
           </GlassPanel>
 
           <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 text-center">
             <p
-              className="text-sm text-white/40 tracking-[0.3em] uppercase"
+              className="text-sm text-white/30 tracking-[0.3em] uppercase"
               style={{ fontFamily: "'Orbitron', sans-serif" }}
             >
               Neuroscape
             </p>
-            <p className="text-xs text-white/20 mt-1 tracking-wider">
-              Holographic Mind Interface v1.0
+            <p className="text-xs text-white/15 mt-1 tracking-wider">
+              Living Neural Architecture v2.0
             </p>
           </div>
 
-          <div className="fixed top-0 left-0 right-0 h-24 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-10" />
-          <div className="fixed bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-10" />
+          <div className="fixed top-0 left-0 right-0 h-20 bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-10" />
+          <div className="fixed bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/40 to-transparent pointer-events-none z-10" />
         </>
       )}
     </div>
