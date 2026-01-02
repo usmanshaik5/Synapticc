@@ -38,25 +38,6 @@ interface Cluster {
   baseCenter: THREE.Vector3;
 }
 
-function generateBrainShape(noise3D: (x: number, y: number, z: number) => number, index: number, total: number): THREE.Vector3 {
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const t = index / total;
-  const theta = goldenAngle * index;
-  const phi = Math.acos(1 - 2 * t);
-
-  let x = Math.sin(phi) * Math.cos(theta);
-  let y = Math.cos(phi) * 0.82;
-  let z = Math.sin(phi) * Math.sin(theta);
-
-  const nScale = 1.1;
-  const n1 = fbm(noise3D, x * nScale, y * nScale, z * nScale, 3, 2.0, 0.5);
-  const deformation = 1.0 + n1 * 0.2;
-  const frontalBulge = Math.max(0, -z) * Math.sin(phi) * 0.12;
-  const r = 1.5 * deformation * (1 + frontalBulge);
-
-  return new THREE.Vector3(x * r, y * r, z * r);
-}
-
 export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const groupRef = useRef<THREE.Group>(null);
   const neuronsRef = useRef<THREE.InstancedMesh>(null);
@@ -68,7 +49,6 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const currentState = useRef<CognitiveState>({ ...modeTargets[mode] });
   const targetState = useRef<CognitiveState>({ ...modeTargets[mode] });
   const frameCount = useRef(0);
-  const initialized = useRef(false);
   
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
@@ -78,6 +58,25 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   const pulseColors = useMemo(() => new Float32Array(MAX_CONNECTIONS * 3), []);
 
   const { clusters, neurons, synapses } = useMemo(() => {
+    const generateBrainShape = (index: number, total: number): THREE.Vector3 => {
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const t = index / total;
+      const theta = goldenAngle * index;
+      const phi = Math.acos(1 - 2 * t);
+
+      const x = Math.sin(phi) * Math.cos(theta);
+      const y = Math.cos(phi) * 0.82;
+      const z = Math.sin(phi) * Math.sin(theta);
+
+      const nScale = 1.1;
+      const n1 = fbm(noise3D, x * nScale, y * nScale, z * nScale, 3, 2.0, 0.5);
+      const deformation = 1.0 + n1 * 0.2;
+      const frontalBulge = Math.max(0, -z) * Math.sin(phi) * 0.12;
+      const r = 1.5 * deformation * (1 + frontalBulge);
+
+      return new THREE.Vector3(x * r, y * r, z * r);
+    };
+
     const clustersArr: Cluster[] = [];
     for (let i = 0; i < NUM_CLUSTERS; i++) {
       const theta = (i / NUM_CLUSTERS) * Math.PI * 2;
@@ -93,30 +92,32 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
 
     const neuronsArr: Neuron[] = [];
     for (let i = 0; i < MAX_NEURONS; i++) {
-      const basePos = generateBrainShape(noise3D, i, MAX_NEURONS);
+      const basePos = generateBrainShape(i, MAX_NEURONS);
       const clusterIndex = i % NUM_CLUSTERS;
       
-      neurons.current.push({
+      neuronsArr.push({
         basePosition: basePos.clone(),
         currentPosition: basePos.clone(),
         targetPosition: basePos.clone(),
         clusterIndex,
         size: 0.012 + Math.random() * 0.016,
         phase: Math.random() * Math.PI * 2,
-        alive: i < currentState.current.neuronCount,
+        alive: true,
         jitterOffset: new THREE.Vector3(),
       });
     }
 
-    synapses.current = [];
+    const synapsesArr: Synapse[] = [];
     for (let i = 0; i < MAX_CONNECTIONS; i++) {
-      synapses.current.push({
+      synapsesArr.push({
         startIdx: 0,
         endIdx: 0,
         alive: false,
         pulsePos: Math.random(),
       });
     }
+
+    return { clusters: clustersArr, neurons: neuronsArr, synapses: synapsesArr };
   }, [noise3D]);
 
   useEffect(() => {
@@ -143,7 +144,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
     const noiseAmp = cog.noiseAmplitude;
 
     for (let i = 0; i < NUM_CLUSTERS; i++) {
-      const cluster = clusters.current[i];
+      const cluster = clusters[i];
       const fragmentOffset = new THREE.Vector3(
         Math.sin(time * 0.5 + i * 2) * fragmentation * 0.4,
         Math.cos(time * 0.4 + i * 1.5) * fragmentation * 0.3,
@@ -160,7 +161,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
       const targetCount = cog.neuronCount;
       
       for (let i = 0; i < MAX_NEURONS; i++) {
-        const neuron = neurons.current[i];
+        const neuron = neurons[i];
         neuron.alive = i < targetCount;
 
         if (!neuron.alive) {
@@ -171,7 +172,7 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
           continue;
         }
 
-        const cluster = clusters.current[neuron.clusterIndex];
+        const cluster = clusters[neuron.clusterIndex];
         
         const toCluster = cluster.center.clone().sub(neuron.basePosition);
         const pullStrength = clusterPull * 0.5;
@@ -216,23 +217,23 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
       let connIdx = 0;
       
       const aliveNeurons: number[] = [];
-      for (let i = 0; i < neurons.current.length; i++) {
-        if (neurons.current[i].alive) aliveNeurons.push(i);
+      for (let i = 0; i < neurons.length; i++) {
+        if (neurons[i].alive) aliveNeurons.push(i);
       }
 
       const targetConnections = Math.floor(MAX_CONNECTIONS * cog.connectionDensity);
       
       for (let i = 0; i < aliveNeurons.length && connIdx < targetConnections; i += 3) {
         const idx = aliveNeurons[i];
-        const neuron = neurons.current[idx];
+        const neuron = neurons[idx];
         
         for (let j = i + 1; j < Math.min(i + 20, aliveNeurons.length) && connIdx < targetConnections; j++) {
           const otherIdx = aliveNeurons[j];
-          const other = neurons.current[otherIdx];
+          const other = neurons[otherIdx];
           
           const dist = neuron.currentPosition.distanceTo(other.currentPosition);
           if (dist < maxDist && dist > 0.05 && Math.random() < connectionProb) {
-            const synapse = synapses.current[connIdx];
+            const synapse = synapses[connIdx];
             synapse.startIdx = idx;
             synapse.endIdx = otherIdx;
             synapse.alive = true;
@@ -242,15 +243,15 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
       }
 
       for (let i = connIdx; i < MAX_CONNECTIONS; i++) {
-        synapses.current[i].alive = false;
+        synapses[i].alive = false;
       }
     }
 
     if (synapsesRef.current) {
       const coherence = cog.signalCoherence;
       
-      for (let i = 0; i < synapses.current.length; i++) {
-        const synapse = synapses.current[i];
+      for (let i = 0; i < synapses.length; i++) {
+        const synapse = synapses[i];
         
         if (!synapse.alive) {
           for (let j = 0; j < 6; j++) {
@@ -266,8 +267,8 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
           continue;
         }
 
-        const startN = neurons.current[synapse.startIdx];
-        const endN = neurons.current[synapse.endIdx];
+        const startN = neurons[synapse.startIdx];
+        const endN = neurons[synapse.endIdx];
 
         if (!startN.alive || !endN.alive) {
           synapse.alive = false;
