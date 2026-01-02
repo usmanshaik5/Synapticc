@@ -16,18 +16,18 @@ export function GlassPanel({
 }: GlassPanelProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, x: position === "left" ? -50 : 50 }}
+      initial={{ opacity: 0, x: position === "left" ? -20 : 20 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 1, delay: 2, ease: "easeOut" }}
+      transition={{ duration: 0.6, delay: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
       className={`
-        fixed top-1/2 -translate-y-1/2 z-20
-        ${position === "left" ? "left-6" : "right-6"}
-        w-72 p-6 rounded-2xl
-        bg-black/30 backdrop-blur-xl
-        border border-white/10
-        shadow-2xl shadow-cyan-500/10
-        ${className}
-      `}
+          fixed top-1/2 -translate-y-1/2 z-20
+          ${position === "left" ? "left-6" : "right-6"}
+          w-72 p-6 rounded-2xl
+          bg-black/30 backdrop-blur-xl
+          border border-white/10
+          shadow-2xl shadow-cyan-500/10
+          ${className}
+        `}
       style={{
         background:
           "linear-gradient(135deg, rgba(0,0,0,0.4) 0%, rgba(20,20,40,0.3) 100%)",
