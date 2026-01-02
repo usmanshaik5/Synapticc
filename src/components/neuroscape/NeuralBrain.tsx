@@ -363,3 +363,4 @@ export function NeuralBrain({ mode, nodeCount = 4000 }: NeuralBrainProps) {
     </group>
   );
 }
+
