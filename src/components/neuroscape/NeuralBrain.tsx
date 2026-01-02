@@ -152,10 +152,26 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
     targetState.current = { ...modeTargets[mode] };
   }, [mode]);
 
-  const synapsePositions = useMemo(() => new Float32Array(MAX_CONNECTIONS * 6), []);
-  const synapseColors = useMemo(() => new Float32Array(MAX_CONNECTIONS * 6), []);
-  const pulsePositions = useMemo(() => new Float32Array(MAX_CONNECTIONS * 3), []);
-  const pulseColors = useMemo(() => new Float32Array(MAX_CONNECTIONS * 3), []);
+  const synapsePositions = useMemo(() => {
+    const arr = new Float32Array(MAX_CONNECTIONS * 6);
+    arr.fill(0);
+    return arr;
+  }, []);
+  const synapseColors = useMemo(() => {
+    const arr = new Float32Array(MAX_CONNECTIONS * 6);
+    arr.fill(0);
+    return arr;
+  }, []);
+  const pulsePositions = useMemo(() => {
+    const arr = new Float32Array(MAX_CONNECTIONS * 3);
+    arr.fill(0);
+    return arr;
+  }, []);
+  const pulseColors = useMemo(() => {
+    const arr = new Float32Array(MAX_CONNECTIONS * 3);
+    arr.fill(0);
+    return arr;
+  }, []);
 
   useFrame((state, delta) => {
     frameCount.current++;
