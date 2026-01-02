@@ -16,10 +16,10 @@ const Scene = dynamic(
 );
 
 const modeDescriptions: Record<CognitiveMode, { label: string; description: string }> = {
-  calm: { label: "Calm", description: "Compact, smooth, stable breathing" },
-  focus: { label: "Focus", description: "Tight, centered, minimal motion" },
-  stress: { label: "Stress", description: "Scattered, clumpy, jittery" },
-  learning: { label: "Learning", description: "Expanding, growing outward" },
+  calm: { label: "Calm", description: "Compact, smooth, stable" },
+  focus: { label: "Focus", description: "Tight, centered" },
+  stress: { label: "Stress", description: "Scattered, disrupted" },
+  learning: { label: "Learning", description: "Expanding, growing" },
   creativity: { label: "Creativity", description: "Branching, exploratory" },
 };
 
@@ -37,7 +37,7 @@ function StateBar({ label, value, max = 1 }: { label: string; value: number; max
         <motion.div
           className={`h-full ${isHigh ? "bg-gradient-to-r from-orange-500 to-orange-400" : "bg-gradient-to-r from-cyan-600 to-cyan-400"}`}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
         />
       </div>
     </div>
@@ -88,10 +88,8 @@ export default function Home() {
             </h3>
 
             <StateBar label="Scale" value={cognitiveState.scale - 0.5} max={0.7} />
-            <StateBar label="Jitter" value={cognitiveState.jitter} max={0.03} />
-            <StateBar label="Speed" value={cognitiveState.speed} max={1.5} />
-            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.4} />
-            <StateBar label="Clumpiness" value={cognitiveState.clumpiness} max={1} />
+            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.3} />
+            <StateBar label="Clumpiness" value={cognitiveState.clumpiness} max={0.6} />
 
             <div className="mt-4 flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
