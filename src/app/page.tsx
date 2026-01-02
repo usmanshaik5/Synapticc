@@ -63,7 +63,7 @@ export default function Home() {
                 </div>
               }
             >
-              <Scene mode={mode} />
+              <Scene mode={mode} showSynapses={showSynapses} showPulses={showPulses} />
             </Suspense>
           </div>
 
