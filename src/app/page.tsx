@@ -1,65 +1,246 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback, useEffect, Suspense } from "react";
+import dynamic from "next/dynamic";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  CinematicIntro,
+  GlassPanel,
+  MetricDisplay,
+  ModeButton,
+  Toggle,
+} from "@/components/neuroscape";
+
+const Scene = dynamic(
+  () => import("@/components/neuroscape/Scene").then((mod) => mod.Scene),
+  { ssr: false }
+);
+
+type Mode = "calm" | "focus" | "stress" | "learning";
+
+const modeColors: Record<Mode, string> = {
+  calm: "#00d4ff",
+  focus: "#ffffff",
+  stress: "#ff4444",
+  learning: "#ffd700",
+};
+
+const modeMetrics: Record<
+  Mode,
+  { thought: number; focus: number; stress: number; emotion: string }
+> = {
+  calm: { thought: 45, focus: 60, stress: 15, emotion: "Serene" },
+  focus: { thought: 85, focus: 95, stress: 30, emotion: "Concentrated" },
+  stress: { thought: 92, focus: 40, stress: 88, emotion: "Overwhelmed" },
+  learning: { thought: 78, focus: 75, stress: 25, emotion: "Curious" },
+};
 
 export default function Home() {
+  const [showIntro, setShowIntro] = useState(true);
+  const [mode, setMode] = useState<Mode>("calm");
+  const [showSynapses, setShowSynapses] = useState(true);
+  const [showPulses, setShowPulses] = useState(true);
+
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
+
+  const metrics = modeMetrics[mode];
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="relative w-full h-screen overflow-hidden bg-black">
+      <AnimatePresence>
+        {showIntro && <CinematicIntro onComplete={handleIntroComplete} />}
+      </AnimatePresence>
+
+      {!showIntro && (
+        <>
+          <div className="absolute inset-0 z-0">
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center">
+                  <div className="w-16 h-16 border-2 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin" />
+                </div>
+              }
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <Scene mode={mode} />
+            </Suspense>
+          </div>
+
+          <GlassPanel position="left">
+            <motion.h3
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2.2 }}
+              className="text-lg font-semibold mb-6 tracking-widest uppercase"
+              style={{
+                fontFamily: "'Orbitron', sans-serif",
+                color: modeColors[mode],
+              }}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+              Neural Activity
+            </motion.h3>
+
+            <MetricDisplay
+              label="Thought Activity"
+              value={metrics.thought}
+              color={modeColors[mode]}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <MetricDisplay
+              label="Focus Level"
+              value={metrics.focus}
+              color={modeColors[mode]}
+            />
+            <MetricDisplay
+              label="Stress Index"
+              value={metrics.stress}
+              color={mode === "stress" ? "#ff4444" : modeColors[mode]}
+            />
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 3 }}
+              className="mt-6 pt-4 border-t border-white/10"
+            >
+              <div className="flex justify-between items-center">
+                <span className="text-xs uppercase tracking-widest text-white/60">
+                  Emotional State
+                </span>
+                <span
+                  className="text-sm font-medium"
+                  style={{ color: modeColors[mode] }}
+                >
+                  {metrics.emotion}
+                </span>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 3.2 }}
+              className="mt-6 flex items-center gap-3"
+            >
+              <div
+                className="w-3 h-3 rounded-full animate-pulse"
+                style={{ backgroundColor: modeColors[mode] }}
+              />
+              <span className="text-xs text-white/50 uppercase tracking-wider">
+                Live Neural Feed
+              </span>
+            </motion.div>
+          </GlassPanel>
+
+          <GlassPanel position="right">
+            <motion.h3
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2.2 }}
+              className="text-lg font-semibold mb-6 tracking-widest uppercase"
+              style={{ fontFamily: "'Orbitron', sans-serif", color: "#00d4ff" }}
+            >
+              Control Panel
+            </motion.h3>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2.4 }}
+              className="mb-6"
+            >
+              <span className="text-xs uppercase tracking-widest text-white/60 block mb-3">
+                Visualization Mode
+              </span>
+              <ModeButton
+                mode="calm"
+                currentMode={mode}
+                onClick={() => setMode("calm")}
+                color="#00d4ff"
+              />
+              <ModeButton
+                mode="focus"
+                currentMode={mode}
+                onClick={() => setMode("focus")}
+                color="#ffffff"
+              />
+              <ModeButton
+                mode="stress"
+                currentMode={mode}
+                onClick={() => setMode("stress")}
+                color="#ff4444"
+              />
+              <ModeButton
+                mode="learning"
+                currentMode={mode}
+                onClick={() => setMode("learning")}
+                color="#ffd700"
+              />
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2.6 }}
+              className="pt-4 border-t border-white/10"
+            >
+              <span className="text-xs uppercase tracking-widest text-white/60 block mb-4">
+                Visual Toggles
+              </span>
+              <Toggle
+                label="Synapses"
+                enabled={showSynapses}
+                onChange={() => setShowSynapses(!showSynapses)}
+              />
+              <Toggle
+                label="Thought Pulses"
+                enabled={showPulses}
+                onChange={() => setShowPulses(!showPulses)}
+              />
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2.8 }}
+              className="mt-6 pt-4 border-t border-white/10"
+            >
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-xs uppercase tracking-widest text-white/60">
+                  Neural Density
+                </span>
+                <span className="text-sm font-mono text-cyan-400">3,000</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-xs uppercase tracking-widest text-white/60">
+                  Cognitive Speed
+                </span>
+                <span className="text-sm font-mono text-cyan-400">60 FPS</span>
+              </div>
+            </motion.div>
+          </GlassPanel>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 3, duration: 1 }}
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 text-center"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <p
+              className="text-sm text-white/40 tracking-[0.3em] uppercase"
+              style={{ fontFamily: "'Orbitron', sans-serif" }}
+            >
+              Neuroscape
+            </p>
+            <p className="text-xs text-white/20 mt-1 tracking-wider">
+              Holographic Mind Interface v1.0
+            </p>
+          </motion.div>
+
+          <div className="fixed top-0 left-0 right-0 h-24 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-10" />
+          <div className="fixed bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-10" />
+        </>
+      )}
     </div>
   );
 }
