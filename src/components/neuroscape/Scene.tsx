@@ -41,12 +41,11 @@ function CameraController() {
 function AmbientDust({ count = 500 }: { count?: number }) {
   const pointsRef = useRef<THREE.Points>(null);
   
-  const positions = useRef<Float32Array>();
-  const velocities = useRef<Float32Array>();
+  const positions = useRef<Float32Array>(new Float32Array(count * 3));
+  const velocities = useRef<Float32Array>(new Float32Array(count * 3));
+  const initialized = useRef(false);
   
-  if (!positions.current) {
-    positions.current = new Float32Array(count * 3);
-    velocities.current = new Float32Array(count * 3);
+  if (!initialized.current) {
     for (let i = 0; i < count; i++) {
       positions.current[i * 3] = (Math.random() - 0.5) * 15;
       positions.current[i * 3 + 1] = (Math.random() - 0.5) * 15;
@@ -55,10 +54,11 @@ function AmbientDust({ count = 500 }: { count?: number }) {
       velocities.current[i * 3 + 1] = (Math.random() - 0.5) * 0.001;
       velocities.current[i * 3 + 2] = (Math.random() - 0.5) * 0.001;
     }
+    initialized.current = true;
   }
 
   useFrame(() => {
-    if (!pointsRef.current || !positions.current || !velocities.current) return;
+    if (!pointsRef.current) return;
     
     const posAttr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
     
@@ -86,9 +86,7 @@ function AmbientDust({ count = 500 }: { count?: number }) {
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"
-          count={count}
-          array={positions.current}
-          itemSize={3}
+          args={[positions.current, 3]}
         />
       </bufferGeometry>
       <pointsMaterial
