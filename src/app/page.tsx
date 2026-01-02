@@ -68,10 +68,7 @@ export default function Home() {
           </div>
 
           <GlassPanel position="left">
-            <motion.h3
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 2.2 }}
+            <h3
               className="text-lg font-semibold mb-6 tracking-widest uppercase"
               style={{
                 fontFamily: "'Orbitron', sans-serif",
@@ -79,7 +76,7 @@ export default function Home() {
               }}
             >
               Neural Activity
-            </motion.h3>
+            </h3>
 
             <MetricDisplay
               label="Thought Activity"
@@ -97,12 +94,7 @@ export default function Home() {
               color={mode === "stress" ? "#ff4444" : modeColors[mode]}
             />
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 3 }}
-              className="mt-6 pt-4 border-t border-white/10"
-            >
+            <div className="mt-6 pt-4 border-t border-white/10">
               <div className="flex justify-between items-center">
                 <span className="text-xs uppercase tracking-widest text-white/60">
                   Emotional State
@@ -114,14 +106,9 @@ export default function Home() {
                   {metrics.emotion}
                 </span>
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 3.2 }}
-              className="mt-6 flex items-center gap-3"
-            >
+            <div className="mt-6 flex items-center gap-3">
               <div
                 className="w-3 h-3 rounded-full animate-pulse"
                 style={{ backgroundColor: modeColors[mode] }}
@@ -129,7 +116,7 @@ export default function Home() {
               <span className="text-xs text-white/50 uppercase tracking-wider">
                 Live Neural Feed
               </span>
-            </motion.div>
+            </div>
           </GlassPanel>
 
           <GlassPanel position="right">
