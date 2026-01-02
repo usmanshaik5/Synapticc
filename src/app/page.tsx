@@ -120,22 +120,14 @@ export default function Home() {
           </GlassPanel>
 
           <GlassPanel position="right">
-            <motion.h3
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 2.2 }}
+            <h3
               className="text-lg font-semibold mb-6 tracking-widest uppercase"
               style={{ fontFamily: "'Orbitron', sans-serif", color: "#00d4ff" }}
             >
               Control Panel
-            </motion.h3>
+            </h3>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 2.4 }}
-              className="mb-6"
-            >
+            <div className="mb-6">
               <span className="text-xs uppercase tracking-widest text-white/60 block mb-3">
                 Visualization Mode
               </span>
@@ -163,14 +155,9 @@ export default function Home() {
                 onClick={() => setMode("learning")}
                 color="#ffd700"
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 2.6 }}
-              className="pt-4 border-t border-white/10"
-            >
+            <div className="pt-4 border-t border-white/10">
               <span className="text-xs uppercase tracking-widest text-white/60 block mb-4">
                 Visual Toggles
               </span>
@@ -184,14 +171,9 @@ export default function Home() {
                 enabled={showPulses}
                 onChange={() => setShowPulses(!showPulses)}
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 2.8 }}
-              className="mt-6 pt-4 border-t border-white/10"
-            >
+            <div className="mt-6 pt-4 border-t border-white/10">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs uppercase tracking-widest text-white/60">
                   Neural Density
@@ -204,7 +186,7 @@ export default function Home() {
                 </span>
                 <span className="text-sm font-mono text-cyan-400">60 FPS</span>
               </div>
-            </motion.div>
+            </div>
           </GlassPanel>
 
           <motion.div
