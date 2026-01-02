@@ -316,6 +316,10 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   });
 
   const synapseGeometry = useMemo(() => {
+    for (let i = 0; i < MAX_CONNECTIONS * 6; i++) {
+      synapsePositions[i] = 0;
+      synapseColors[i] = 0;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(synapsePositions, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(synapseColors, 3));
@@ -323,6 +327,10 @@ export function NeuralBrain({ mode, onStateUpdate }: NeuralBrainProps) {
   }, [synapsePositions, synapseColors]);
 
   const pulseGeometry = useMemo(() => {
+    for (let i = 0; i < MAX_CONNECTIONS * 3; i++) {
+      pulsePositions[i] = 0;
+      pulseColors[i] = 0;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pulsePositions, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(pulseColors, 3));
