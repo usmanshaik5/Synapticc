@@ -319,7 +319,18 @@ const dreiElems = [
     "Stars",
     "OrbitControls"
 ];
-const shouldTag = (name) => !threeFiberElems.includes(name) && !dreiElems.includes(name);
+const shouldTag = (name) => {
+    if (!name) return false;
+    const lowerName = name.toLowerCase();
+    const isR3FElement = threeFiberElems.some(e => e.toLowerCase() === lowerName) || 
+                         dreiElems.some(e => e.toLowerCase() === lowerName);
+    if (isR3FElement) return false;
+    const firstChar = name.charAt(0);
+    if (firstChar === firstChar.toLowerCase() && /^[a-z]/.test(name)) {
+        return false;
+    }
+    return true;
+};
 // ➕ Collect aliases of the Next.js <Image> component so we can reliably tag it even if it was renamed.
 const isNextImageAlias = (aliases, name) => aliases.has(name);
 const extractLiteralValue = (node) => {
