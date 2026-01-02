@@ -67,16 +67,22 @@ export function GlassPanel({
         transformPerspective: 1200,
       }}
       className={`
-        fixed top-1/2 -translate-y-1/2 z-20
-        ${position === "left" ? "left-6" : "right-6"}
-        w-72 p-6 rounded-2xl
-        backdrop-blur-2xl
+        fixed z-20
+        ${position === "left" 
+          ? "left-3 sm:left-4 md:left-6 top-3 sm:top-4 md:top-1/2 md:-translate-y-1/2" 
+          : "right-3 sm:right-4 md:right-6 bottom-3 sm:bottom-4 md:top-1/2 md:-translate-y-1/2 md:bottom-auto"
+        }
+        w-[calc(50%-1rem)] sm:w-52 md:w-60 lg:w-72
+        p-3 sm:p-4 md:p-5 lg:p-6 
+        rounded-xl md:rounded-2xl
+        backdrop-blur-xl md:backdrop-blur-2xl
         border border-white/[0.08]
+        max-h-[45vh] md:max-h-[85vh] overflow-y-auto
         ${className}
       `}
     >
       <div 
-        className="absolute inset-0 rounded-2xl opacity-60"
+        className="absolute inset-0 rounded-xl md:rounded-2xl opacity-60"
         style={{
           background: `
             radial-gradient(
@@ -94,7 +100,7 @@ export function GlassPanel({
       />
       
       <motion.div 
-        className="absolute inset-0 rounded-2xl pointer-events-none"
+        className="absolute inset-0 rounded-xl md:rounded-2xl pointer-events-none"
         animate={{
           boxShadow: isHovered 
             ? `0 0 60px rgba(0,212,255,0.15), inset 0 0 60px rgba(0,212,255,0.03)`
@@ -104,7 +110,7 @@ export function GlassPanel({
       />
       
       <div 
-        className="absolute inset-[1px] rounded-2xl pointer-events-none"
+        className="absolute inset-[1px] rounded-xl md:rounded-2xl pointer-events-none"
         style={{
           background: `linear-gradient(
             ${position === "left" ? "135deg" : "225deg"},
@@ -166,13 +172,13 @@ export function MetricDisplay({
   }, [value]);
 
   return (
-    <div className="mb-5 group">
-      <div className="flex justify-between items-center mb-2.5">
-        <span className="text-[10px] uppercase tracking-[0.2em] text-white/40 font-medium transition-colors duration-300 group-hover:text-white/60">
+    <div className="mb-3 md:mb-5 group">
+      <div className="flex justify-between items-center mb-1.5 md:mb-2.5">
+        <span className="text-[8px] md:text-[10px] uppercase tracking-[0.15em] md:tracking-[0.2em] text-white/40 font-medium transition-colors duration-300 group-hover:text-white/60">
           {label}
         </span>
         <motion.span 
-          className="text-sm font-mono tabular-nums"
+          className="text-xs md:text-sm font-mono tabular-nums"
           style={{ color }}
           animate={{ textShadow: `0 0 20px ${color}40` }}
         >
@@ -180,7 +186,7 @@ export function MetricDisplay({
           <span className="text-white/30 ml-0.5">{unit}</span>
         </motion.span>
       </div>
-      <div className="h-[3px] bg-white/[0.04] rounded-full overflow-hidden relative">
+      <div className="h-[2px] md:h-[3px] bg-white/[0.04] rounded-full overflow-hidden relative">
         <motion.div
           className="absolute inset-y-0 left-0 rounded-full"
           style={{ 
@@ -236,8 +242,10 @@ export function ModeButton({
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       className={`
-        w-full py-3.5 px-4 rounded-xl mb-2.5
-        text-[10px] uppercase tracking-[0.25em] font-medium
+        w-full py-2 sm:py-2.5 md:py-3 lg:py-3.5 
+        px-2 sm:px-3 md:px-4 
+        rounded-lg md:rounded-xl mb-1 sm:mb-1.5 md:mb-2 lg:mb-2.5
+        text-[8px] sm:text-[9px] md:text-[10px] uppercase tracking-[0.15em] md:tracking-[0.25em] font-medium
         relative overflow-hidden
         border transition-colors duration-500
         ${isActive
@@ -250,7 +258,7 @@ export function ModeButton({
       }}
     >
       <motion.div
-        className="absolute inset-0 rounded-xl"
+        className="absolute inset-0 rounded-lg md:rounded-xl"
         initial={false}
         animate={{
           background: isActive 
@@ -263,7 +271,7 @@ export function ModeButton({
       
       {isActive && (
         <motion.div
-          className="absolute left-3 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full"
+          className="absolute left-1.5 sm:left-2 md:left-3 top-1/2 -translate-y-1/2 w-1 h-1 md:w-1.5 md:h-1.5 rounded-full"
           style={{ backgroundColor: color }}
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -291,13 +299,13 @@ interface ToggleProps {
 
 export function Toggle({ label, enabled, onChange }: ToggleProps) {
   return (
-    <div className="flex justify-between items-center mb-4 group">
-      <span className="text-[10px] uppercase tracking-[0.2em] text-white/40 font-medium transition-colors duration-300 group-hover:text-white/60">
+    <div className="flex justify-between items-center mb-3 md:mb-4 group">
+      <span className="text-[8px] md:text-[10px] uppercase tracking-[0.15em] md:tracking-[0.2em] text-white/40 font-medium transition-colors duration-300 group-hover:text-white/60">
         {label}
       </span>
       <motion.button
         onClick={onChange}
-        className="w-11 h-6 rounded-full relative p-0.5"
+        className="w-9 md:w-11 h-5 md:h-6 rounded-full relative p-0.5"
         style={{
           background: enabled 
             ? "linear-gradient(90deg, rgba(0,180,220,0.4), rgba(0,212,255,0.5))"
@@ -315,14 +323,14 @@ export function Toggle({ label, enabled, onChange }: ToggleProps) {
           transition={{ duration: 0.3 }}
         />
         <motion.div
-          className="w-5 h-5 rounded-full relative"
+          className="w-4 h-4 md:w-5 md:h-5 rounded-full relative"
           style={{
             background: enabled
               ? "linear-gradient(135deg, #fff 0%, #e0f7ff 100%)"
               : "linear-gradient(135deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.6) 100%)",
           }}
           animate={{ 
-            x: enabled ? 20 : 0,
+            x: enabled ? 16 : 0,
             boxShadow: enabled 
               ? "0 2px 8px rgba(0,0,0,0.3), 0 0 12px rgba(0,212,255,0.4)"
               : "0 1px 4px rgba(0,0,0,0.3)",
