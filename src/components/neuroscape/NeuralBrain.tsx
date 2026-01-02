@@ -2,7 +2,6 @@
 
 import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
 import * as THREE from "three";
 
 interface NeuralBrainProps {
@@ -11,66 +10,110 @@ interface NeuralBrainProps {
 }
 
 const modeColors = {
-  calm: { primary: "#00d4ff", secondary: "#0066ff", glow: 0.6 },
-  focus: { primary: "#ffffff", secondary: "#00ffff", glow: 0.9 },
-  stress: { primary: "#ff4444", secondary: "#ff8800", glow: 1.2 },
-  learning: { primary: "#ffd700", secondary: "#ff6b00", glow: 0.8 },
+  calm: { 
+    primary: new THREE.Color("#00d4ff"), 
+    secondary: new THREE.Color("#0088ff"),
+    core: new THREE.Color("#00ffff"),
+    glow: 1.0 
+  },
+  focus: { 
+    primary: new THREE.Color("#ffffff"), 
+    secondary: new THREE.Color("#aaddff"),
+    core: new THREE.Color("#ffffff"),
+    glow: 1.2 
+  },
+  stress: { 
+    primary: new THREE.Color("#ff4466"), 
+    secondary: new THREE.Color("#ff8844"),
+    core: new THREE.Color("#ff6666"),
+    glow: 1.5 
+  },
+  learning: { 
+    primary: new THREE.Color("#ffd700"), 
+    secondary: new THREE.Color("#ffaa00"),
+    core: new THREE.Color("#ffee66"),
+    glow: 1.1 
+  },
 };
 
 const modeParams = {
-  calm: { speed: 0.3, noise: 0.1, pulseFreq: 0.5 },
-  focus: { speed: 0.5, noise: 0.05, pulseFreq: 1.0 },
-  stress: { speed: 1.5, noise: 0.4, pulseFreq: 3.0 },
-  learning: { speed: 0.7, noise: 0.2, pulseFreq: 1.5 },
+  calm: { speed: 0.2, noise: 0.08, pulseFreq: 0.3 },
+  focus: { speed: 0.4, noise: 0.04, pulseFreq: 0.6 },
+  stress: { speed: 1.2, noise: 0.25, pulseFreq: 2.0 },
+  learning: { speed: 0.6, noise: 0.12, pulseFreq: 0.9 },
 };
 
-function NeuralNodes({ mode, nodeCount = 3000 }: NeuralBrainProps) {
+function createBrainShape(theta: number, phi: number, baseRadius: number): THREE.Vector3 {
+  const hemisphereOffset = Math.sin(phi * 2) * 0.15;
+  const frontalBulge = Math.cos(theta) * Math.sin(phi) * 0.1;
+  const temporalBulge = Math.abs(Math.sin(theta * 2)) * Math.sin(phi) * 0.08;
+  
+  const r = baseRadius * (1 + hemisphereOffset + frontalBulge + temporalBulge);
+  
+  return new THREE.Vector3(
+    r * Math.sin(phi) * Math.cos(theta),
+    r * Math.cos(phi) * 0.9,
+    r * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function NeuralNodes({ mode, nodeCount = 4000 }: NeuralBrainProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const colors = modeColors[mode];
   const params = modeParams[mode];
 
-  const { positions, scales, basePositions } = useMemo(() => {
-    const pos = new Float32Array(nodeCount * 3);
-    const scl = new Float32Array(nodeCount);
-    const basePosArray: THREE.Vector3[] = [];
-
+  const { basePositions, scales, phases } = useMemo(() => {
+    const positions: THREE.Vector3[] = [];
+    const scalesArr = new Float32Array(nodeCount);
+    const phasesArr = new Float32Array(nodeCount);
+    
+    const goldenRatio = (1 + Math.sqrt(5)) / 2;
+    
     for (let i = 0; i < nodeCount; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = 2 + Math.random() * 0.5;
-
-      const brainScale = 1 + 0.3 * Math.sin(phi * 3) * Math.cos(theta * 2);
-      const finalR = r * brainScale;
-
-      const x = finalR * Math.sin(phi) * Math.cos(theta);
-      const y = finalR * Math.sin(phi) * Math.sin(theta) * 0.8;
-      const z = finalR * Math.cos(phi);
-
-      pos[i * 3] = x;
-      pos[i * 3 + 1] = y;
-      pos[i * 3 + 2] = z;
-      scl[i] = 0.02 + Math.random() * 0.03;
-      basePosArray.push(new THREE.Vector3(x, y, z));
+      const t = i / nodeCount;
+      const theta = 2 * Math.PI * i / goldenRatio;
+      const phi = Math.acos(1 - 2 * t);
+      
+      const jitterTheta = theta + (Math.random() - 0.5) * 0.1;
+      const jitterPhi = phi + (Math.random() - 0.5) * 0.05;
+      
+      const baseRadius = 1.8 + Math.random() * 0.4;
+      const pos = createBrainShape(jitterTheta, jitterPhi, baseRadius);
+      
+      const layerNoise = Math.random() * 0.15 - 0.075;
+      pos.multiplyScalar(1 + layerNoise);
+      
+      positions.push(pos);
+      scalesArr[i] = 0.015 + Math.random() * 0.025;
+      phasesArr[i] = Math.random() * Math.PI * 2;
     }
 
-    return { positions: pos, scales: scl, basePositions: basePosArray };
+    return { basePositions: positions, scales: scalesArr, phases: phasesArr };
   }, [nodeCount]);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  
   const colorArray = useMemo(() => {
     const arr = new Float32Array(nodeCount * 3);
-    const primary = new THREE.Color(colors.primary);
-    const secondary = new THREE.Color(colors.secondary);
 
     for (let i = 0; i < nodeCount; i++) {
-      const t = Math.random();
-      const col = primary.clone().lerp(secondary, t);
+      const pos = basePositions[i];
+      const distFromCenter = pos.length() / 2.2;
+      const heightFactor = (pos.y + 2) / 4;
+      
+      const t = distFromCenter * 0.5 + heightFactor * 0.3 + Math.random() * 0.2;
+      const col = colors.primary.clone().lerp(colors.secondary, Math.min(1, t));
+      
+      if (Math.random() < 0.05) {
+        col.lerp(colors.core, 0.7);
+      }
+      
       arr[i * 3] = col.r;
       arr[i * 3 + 1] = col.g;
       arr[i * 3 + 2] = col.b;
     }
     return arr;
-  }, [nodeCount, colors]);
+  }, [nodeCount, colors, basePositions]);
 
   useEffect(() => {
     if (meshRef.current) {
@@ -87,19 +130,24 @@ function NeuralNodes({ mode, nodeCount = 3000 }: NeuralBrainProps) {
 
     for (let i = 0; i < nodeCount; i++) {
       const base = basePositions[i];
-      const noise =
-        Math.sin(time * params.speed + i * 0.1) * params.noise +
-        Math.cos(time * params.speed * 0.7 + i * 0.05) * params.noise * 0.5;
+      const phase = phases[i];
+      
+      const wave1 = Math.sin(time * params.speed + phase) * params.noise;
+      const wave2 = Math.cos(time * params.speed * 0.7 + phase * 1.3) * params.noise * 0.5;
+      const wave3 = Math.sin(time * params.speed * 1.3 + phase * 0.7) * params.noise * 0.3;
+      
+      const noise = wave1 + wave2 + wave3;
 
       dummy.position.set(
-        base.x + noise * base.x * 0.1,
-        base.y + noise * base.y * 0.1,
-        base.z + noise * base.z * 0.1
+        base.x * (1 + noise * 0.1),
+        base.y * (1 + noise * 0.1),
+        base.z * (1 + noise * 0.1)
       );
 
-      const pulse =
-        1 + Math.sin(time * params.pulseFreq + i * 0.2) * 0.3 * colors.glow;
-      dummy.scale.setScalar(scales[i] * pulse);
+      const basePulse = Math.sin(time * params.pulseFreq + phase) * 0.5 + 0.5;
+      const scalePulse = 1 + basePulse * 0.4 * colors.glow;
+      dummy.scale.setScalar(scales[i] * scalePulse);
+      
       dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.matrix);
     }
@@ -108,50 +156,39 @@ function NeuralNodes({ mode, nodeCount = 3000 }: NeuralBrainProps) {
 
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, nodeCount]}>
-      <sphereGeometry args={[1, 8, 8]} />
+      <sphereGeometry args={[1, 12, 12]} />
       <meshBasicMaterial
         vertexColors
         transparent
-        opacity={0.9}
+        opacity={0.95}
         toneMapped={false}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
       />
     </instancedMesh>
   );
 }
 
-function Synapses({ mode, count = 500 }: { mode: string; count?: number }) {
+function NeuralConnections({ mode, count = 400 }: { mode: string; count?: number }) {
   const linesRef = useRef<THREE.LineSegments>(null);
   const colors = modeColors[mode as keyof typeof modeColors];
   const params = modeParams[mode as keyof typeof modeParams];
 
-  const { geometry, basePositions } = useMemo(() => {
+  const { geometry, connectionData } = useMemo(() => {
     const posArray = new Float32Array(count * 6);
     const colArray = new Float32Array(count * 6);
-    const basePosArr: { start: THREE.Vector3; end: THREE.Vector3 }[] = [];
-    const primary = new THREE.Color(colors.primary);
-    const secondary = new THREE.Color(colors.secondary);
+    const connections: { start: THREE.Vector3; end: THREE.Vector3; phase: number }[] = [];
 
     for (let i = 0; i < count; i++) {
+      const t1 = Math.random();
       const theta1 = Math.random() * Math.PI * 2;
-      const phi1 = Math.acos(2 * Math.random() - 1);
-      const r1 = 2 + Math.random() * 0.4;
-
-      const start = new THREE.Vector3(
-        r1 * Math.sin(phi1) * Math.cos(theta1),
-        r1 * Math.sin(phi1) * Math.sin(theta1) * 0.8,
-        r1 * Math.cos(phi1)
-      );
-
-      const angle = Math.random() * 0.5;
-      const theta2 = theta1 + (Math.random() - 0.5) * angle;
-      const phi2 = phi1 + (Math.random() - 0.5) * angle;
-      const r2 = r1 + (Math.random() - 0.5) * 0.3;
-
-      const end = new THREE.Vector3(
-        r2 * Math.sin(phi2) * Math.cos(theta2),
-        r2 * Math.sin(phi2) * Math.sin(theta2) * 0.8,
-        r2 * Math.cos(phi2)
-      );
+      const phi1 = Math.acos(1 - 2 * t1);
+      const start = createBrainShape(theta1, phi1, 1.8 + Math.random() * 0.3);
+      
+      const angleOffset = 0.2 + Math.random() * 0.4;
+      const theta2 = theta1 + (Math.random() - 0.5) * angleOffset;
+      const phi2 = phi1 + (Math.random() - 0.5) * angleOffset * 0.5;
+      const end = createBrainShape(theta2, phi2, 1.8 + Math.random() * 0.3);
 
       posArray[i * 6] = start.x;
       posArray[i * 6 + 1] = start.y;
@@ -160,43 +197,53 @@ function Synapses({ mode, count = 500 }: { mode: string; count?: number }) {
       posArray[i * 6 + 4] = end.y;
       posArray[i * 6 + 5] = end.z;
 
-      basePosArr.push({ start: start.clone(), end: end.clone() });
+      connections.push({ start: start.clone(), end: end.clone(), phase: Math.random() * Math.PI * 2 });
 
-      const col = primary.clone().lerp(secondary, Math.random());
+      const col = colors.primary.clone().lerp(colors.secondary, Math.random() * 0.5);
       colArray[i * 6] = col.r;
       colArray[i * 6 + 1] = col.g;
       colArray[i * 6 + 2] = col.b;
-      colArray[i * 6 + 3] = col.r * 0.5;
-      colArray[i * 6 + 4] = col.g * 0.5;
-      colArray[i * 6 + 5] = col.b * 0.5;
+      colArray[i * 6 + 3] = col.r * 0.3;
+      colArray[i * 6 + 4] = col.g * 0.3;
+      colArray[i * 6 + 5] = col.b * 0.3;
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(posArray, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(colArray, 3));
 
-    return { geometry: geo, basePositions: basePosArr };
+    return { geometry: geo, connectionData: connections };
   }, [count, colors]);
 
   useFrame((state) => {
     if (!linesRef.current) return;
     const time = state.clock.elapsedTime;
-    const positions = linesRef.current.geometry.attributes
-      .position as THREE.BufferAttribute;
+    const positions = linesRef.current.geometry.attributes.position as THREE.BufferAttribute;
+    const colorsAttr = linesRef.current.geometry.attributes.color as THREE.BufferAttribute;
 
     for (let i = 0; i < count; i++) {
-      const { start, end } = basePositions[i];
-      const pulse =
-        Math.sin(time * params.pulseFreq * 2 + i * 0.3) * 0.02 * colors.glow;
+      const { start, end, phase } = connectionData[i];
+      const pulse = Math.sin(time * params.pulseFreq * 1.5 + phase) * 0.5 + 0.5;
+      const breathe = 1 + Math.sin(time * params.speed + phase) * 0.02;
 
-      positions.array[i * 6] = start.x * (1 + pulse);
-      positions.array[i * 6 + 1] = start.y * (1 + pulse);
-      positions.array[i * 6 + 2] = start.z * (1 + pulse);
-      positions.array[i * 6 + 3] = end.x * (1 + pulse);
-      positions.array[i * 6 + 4] = end.y * (1 + pulse);
-      positions.array[i * 6 + 5] = end.z * (1 + pulse);
+      positions.array[i * 6] = start.x * breathe;
+      positions.array[i * 6 + 1] = start.y * breathe;
+      positions.array[i * 6 + 2] = start.z * breathe;
+      positions.array[i * 6 + 3] = end.x * breathe;
+      positions.array[i * 6 + 4] = end.y * breathe;
+      positions.array[i * 6 + 5] = end.z * breathe;
+
+      const intensity = 0.3 + pulse * 0.7;
+      const col = colors.primary.clone().lerp(colors.core, pulse * 0.3);
+      colorsAttr.array[i * 6] = col.r * intensity;
+      colorsAttr.array[i * 6 + 1] = col.g * intensity;
+      colorsAttr.array[i * 6 + 2] = col.b * intensity;
+      colorsAttr.array[i * 6 + 3] = col.r * intensity * 0.3;
+      colorsAttr.array[i * 6 + 4] = col.g * intensity * 0.3;
+      colorsAttr.array[i * 6 + 5] = col.b * intensity * 0.3;
     }
     positions.needsUpdate = true;
+    colorsAttr.needsUpdate = true;
   });
 
   return (
@@ -204,26 +251,55 @@ function Synapses({ mode, count = 500 }: { mode: string; count?: number }) {
       <lineBasicMaterial
         vertexColors
         transparent
-        opacity={0.4}
+        opacity={0.6}
         toneMapped={false}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
       />
     </lineSegments>
   );
 }
 
-function ThoughtPulses({ mode }: { mode: string }) {
+function CoreGlow({ mode }: { mode: string }) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const colors = modeColors[mode as keyof typeof modeColors];
+  const params = modeParams[mode as keyof typeof modeParams];
+
+  useFrame((state) => {
+    if (!meshRef.current) return;
+    const time = state.clock.elapsedTime;
+    const pulse = Math.sin(time * params.pulseFreq * 0.5) * 0.1 + 1;
+    meshRef.current.scale.setScalar(pulse);
+  });
+
+  return (
+    <mesh ref={meshRef}>
+      <sphereGeometry args={[0.8, 32, 32]} />
+      <meshBasicMaterial
+        color={colors.core}
+        transparent
+        opacity={0.08}
+        toneMapped={false}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
+function FloatingOrbs({ mode }: { mode: string }) {
   const groupRef = useRef<THREE.Group>(null);
   const colors = modeColors[mode as keyof typeof modeColors];
   const params = modeParams[mode as keyof typeof modeParams];
-  const pulseCount = 50;
-
-  const pulses = useMemo(() => {
-    return Array.from({ length: pulseCount }, () => ({
+  
+  const orbs = useMemo(() => {
+    return Array.from({ length: 30 }, () => ({
       theta: Math.random() * Math.PI * 2,
       phi: Math.acos(2 * Math.random() - 1),
-      speed: 0.5 + Math.random() * 1.5,
-      offset: Math.random() * Math.PI * 2,
-      radius: 2 + Math.random() * 0.3,
+      radius: 2.5 + Math.random() * 1,
+      speed: 0.3 + Math.random() * 0.5,
+      phase: Math.random() * Math.PI * 2,
+      size: 0.02 + Math.random() * 0.03,
     }));
   }, []);
 
@@ -232,33 +308,36 @@ function ThoughtPulses({ mode }: { mode: string }) {
     const time = state.clock.elapsedTime;
 
     groupRef.current.children.forEach((child, i) => {
-      const pulse = pulses[i];
-      const t =
-        ((time * pulse.speed * params.speed + pulse.offset) % (Math.PI * 2)) /
-        (Math.PI * 2);
-      const r = pulse.radius * (0.8 + t * 0.4);
+      const orb = orbs[i];
+      const t = time * orb.speed * params.speed;
+      
+      const theta = orb.theta + t * 0.3;
+      const phi = orb.phi + Math.sin(t + orb.phase) * 0.1;
+      const r = orb.radius + Math.sin(t * 2 + orb.phase) * 0.2;
 
       child.position.set(
-        r * Math.sin(pulse.phi) * Math.cos(pulse.theta + t * 2),
-        r * Math.sin(pulse.phi) * Math.sin(pulse.theta + t * 2) * 0.8,
-        r * Math.cos(pulse.phi)
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
       );
 
-      const scale = 0.05 * (1 - t * 0.5) * colors.glow;
-      child.scale.setScalar(scale);
+      const pulse = Math.sin(time * params.pulseFreq + orb.phase) * 0.5 + 0.5;
+      child.scale.setScalar(orb.size * (1 + pulse * 0.5));
     });
   });
 
   return (
     <group ref={groupRef}>
-      {pulses.map((_, i) => (
+      {orbs.map((orb, i) => (
         <mesh key={i}>
-          <sphereGeometry args={[1, 16, 16]} />
+          <sphereGeometry args={[1, 8, 8]} />
           <meshBasicMaterial
-            color={colors.primary}
+            color={i % 3 === 0 ? colors.core : colors.primary}
             transparent
-            opacity={0.8}
+            opacity={0.9}
             toneMapped={false}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
           />
         </mesh>
       ))}
@@ -266,22 +345,21 @@ function ThoughtPulses({ mode }: { mode: string }) {
   );
 }
 
-export function NeuralBrain({ mode, nodeCount = 3000 }: NeuralBrainProps) {
+export function NeuralBrain({ mode, nodeCount = 4000 }: NeuralBrainProps) {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y = state.clock.elapsedTime * 0.05;
+      groupRef.current.rotation.y = state.clock.elapsedTime * 0.03;
     }
   });
 
   return (
-    <Float speed={1} rotationIntensity={0.1} floatIntensity={0.3}>
-      <group ref={groupRef}>
-        <NeuralNodes mode={mode} nodeCount={nodeCount} />
-        <Synapses mode={mode} count={600} />
-        <ThoughtPulses mode={mode} />
-      </group>
-    </Float>
+    <group ref={groupRef}>
+      <CoreGlow mode={mode} />
+      <NeuralNodes mode={mode} nodeCount={nodeCount} />
+      <NeuralConnections mode={mode} count={500} />
+      <FloatingOrbs mode={mode} />
+    </group>
   );
 }
