@@ -1,107 +1,107 @@
 export type CognitiveMode = "calm" | "focus" | "stress" | "learning" | "creativity";
 
 export interface CognitiveState {
+  clusterStrength: number;
+  dispersionRadius: number;
+  connectionIntegrity: number;
+  motionStability: number;
+  signalCoherence: number;
+  noiseAmplitude: number;
   neuronCount: number;
   connectionDensity: number;
   signalSpeed: number;
-  signalDirectionBias: number;
-  networkStability: number;
-  chaosFactor: number;
-  learningProgress: number;
-  spatialDistribution: number;
-  pulseIntensity: number;
   branchingFactor: number;
-  decayRate: number;
-  growthRate: number;
+  fragmentationLevel: number;
+  jitterIntensity: number;
 }
 
 export const modeTargets: Record<CognitiveMode, CognitiveState> = {
   calm: {
-    neuronCount: 2000,
-    connectionDensity: 0.4,
-    signalSpeed: 0.2,
-    signalDirectionBias: 0.8,
-    networkStability: 0.95,
-    chaosFactor: 0.05,
-    learningProgress: 0,
-    spatialDistribution: 0.85,
-    pulseIntensity: 0.4,
+    clusterStrength: 0.85,
+    dispersionRadius: 0.7,
+    connectionIntegrity: 0.95,
+    motionStability: 0.95,
+    signalCoherence: 0.9,
+    noiseAmplitude: 0.05,
+    neuronCount: 3000,
+    connectionDensity: 0.7,
+    signalSpeed: 0.25,
     branchingFactor: 0.3,
-    decayRate: 0.02,
-    growthRate: 0.005,
+    fragmentationLevel: 0.05,
+    jitterIntensity: 0.02,
   },
   focus: {
+    clusterStrength: 0.95,
+    dispersionRadius: 0.5,
+    connectionIntegrity: 0.9,
+    motionStability: 0.85,
+    signalCoherence: 0.95,
+    noiseAmplitude: 0.08,
     neuronCount: 3500,
-    connectionDensity: 0.8,
-    signalSpeed: 0.7,
-    signalDirectionBias: 0.95,
-    networkStability: 0.9,
-    chaosFactor: 0.1,
-    learningProgress: 0,
-    spatialDistribution: 0.6,
-    pulseIntensity: 0.8,
-    branchingFactor: 0.5,
-    decayRate: 0.01,
-    growthRate: 0.01,
+    connectionDensity: 0.85,
+    signalSpeed: 0.6,
+    branchingFactor: 0.4,
+    fragmentationLevel: 0.1,
+    jitterIntensity: 0.03,
   },
   stress: {
-    neuronCount: 4500,
+    clusterStrength: 0.2,
+    dispersionRadius: 1.6,
+    connectionIntegrity: 0.25,
+    motionStability: 0.15,
+    signalCoherence: 0.15,
+    noiseAmplitude: 0.5,
+    neuronCount: 4000,
     connectionDensity: 0.3,
-    signalSpeed: 1.5,
-    signalDirectionBias: 0.2,
-    networkStability: 0.3,
-    chaosFactor: 0.9,
-    learningProgress: 0,
-    spatialDistribution: 1.4,
-    pulseIntensity: 1.2,
-    branchingFactor: 0.2,
-    decayRate: 0.05,
-    growthRate: 0.03,
+    signalSpeed: 1.8,
+    branchingFactor: 0.15,
+    fragmentationLevel: 0.85,
+    jitterIntensity: 0.25,
   },
   learning: {
-    neuronCount: 4000,
-    connectionDensity: 0.7,
+    clusterStrength: 0.6,
+    dispersionRadius: 1.1,
+    connectionIntegrity: 0.75,
+    motionStability: 0.7,
+    signalCoherence: 0.65,
+    noiseAmplitude: 0.15,
+    neuronCount: 3800,
+    connectionDensity: 0.75,
     signalSpeed: 0.5,
-    signalDirectionBias: 0.6,
-    networkStability: 0.7,
-    chaosFactor: 0.25,
-    learningProgress: 1,
-    spatialDistribution: 1.1,
-    pulseIntensity: 0.7,
-    branchingFactor: 0.9,
-    decayRate: 0.005,
-    growthRate: 0.04,
+    branchingFactor: 0.85,
+    fragmentationLevel: 0.2,
+    jitterIntensity: 0.08,
   },
   creativity: {
-    neuronCount: 3800,
+    clusterStrength: 0.4,
+    dispersionRadius: 1.25,
+    connectionIntegrity: 0.6,
+    motionStability: 0.5,
+    signalCoherence: 0.35,
+    noiseAmplitude: 0.3,
+    neuronCount: 3600,
     connectionDensity: 0.6,
-    signalSpeed: 0.8,
-    signalDirectionBias: 0.3,
-    networkStability: 0.5,
-    chaosFactor: 0.5,
-    learningProgress: 0.5,
-    spatialDistribution: 1.2,
-    pulseIntensity: 0.9,
-    branchingFactor: 1.0,
-    decayRate: 0.02,
-    growthRate: 0.03,
+    signalSpeed: 0.7,
+    branchingFactor: 0.95,
+    fragmentationLevel: 0.4,
+    jitterIntensity: 0.12,
   },
 };
 
 export function lerpState(current: CognitiveState, target: CognitiveState, t: number): CognitiveState {
   const lerp = (a: number, b: number) => a + (b - a) * t;
   return {
+    clusterStrength: lerp(current.clusterStrength, target.clusterStrength),
+    dispersionRadius: lerp(current.dispersionRadius, target.dispersionRadius),
+    connectionIntegrity: lerp(current.connectionIntegrity, target.connectionIntegrity),
+    motionStability: lerp(current.motionStability, target.motionStability),
+    signalCoherence: lerp(current.signalCoherence, target.signalCoherence),
+    noiseAmplitude: lerp(current.noiseAmplitude, target.noiseAmplitude),
     neuronCount: Math.round(lerp(current.neuronCount, target.neuronCount)),
     connectionDensity: lerp(current.connectionDensity, target.connectionDensity),
     signalSpeed: lerp(current.signalSpeed, target.signalSpeed),
-    signalDirectionBias: lerp(current.signalDirectionBias, target.signalDirectionBias),
-    networkStability: lerp(current.networkStability, target.networkStability),
-    chaosFactor: lerp(current.chaosFactor, target.chaosFactor),
-    learningProgress: lerp(current.learningProgress, target.learningProgress),
-    spatialDistribution: lerp(current.spatialDistribution, target.spatialDistribution),
-    pulseIntensity: lerp(current.pulseIntensity, target.pulseIntensity),
     branchingFactor: lerp(current.branchingFactor, target.branchingFactor),
-    decayRate: lerp(current.decayRate, target.decayRate),
-    growthRate: lerp(current.growthRate, target.growthRate),
+    fragmentationLevel: lerp(current.fragmentationLevel, target.fragmentationLevel),
+    jitterIntensity: lerp(current.jitterIntensity, target.jitterIntensity),
   };
 }
