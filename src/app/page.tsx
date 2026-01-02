@@ -8,30 +8,28 @@ import {
   GlassPanel,
   ModeButton,
 } from "@/components/neuroscape";
-import { CognitiveMode, CognitiveState, modeTargets } from "@/lib/cognitive-state";
+import { CognitiveMode, CognitiveState, modeTargets, modeDescriptions, modeColors } from "@/lib/cognitive-state";
 
 const Scene = dynamic(
   () => import("@/components/neuroscape/Scene").then((mod) => mod.Scene),
   { ssr: false }
 );
 
-const modeDescriptions: Record<CognitiveMode, { label: string; description: string }> = {
-  calm: { label: "Calm", description: "Compact, smooth, stable" },
-  focus: { label: "Focus", description: "Tight, centered" },
-  stress: { label: "Stress", description: "Scattered, disrupted" },
-  learning: { label: "Learning", description: "Expanding, growing" },
-  creativity: { label: "Creativity", description: "Branching, exploratory" },
-};
+const allModes: CognitiveMode[] = [
+  "calm", "focus", "stress", "learning", "creativity",
+  "meditation", "anxiety", "euphoria", "drowsy", "alert",
+  "confused", "flow", "dreaming", "angry", "peaceful"
+];
 
 function StateBar({ label, value, max = 1 }: { label: string; value: number; max?: number }) {
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
   const isHigh = pct > 60;
   
   return (
-    <div className="mb-3">
-      <div className="flex justify-between items-center mb-1">
-        <span className="text-xs uppercase tracking-widest text-white/50">{label}</span>
-        <span className="text-xs font-mono text-cyan-400">{(value * 100).toFixed(0)}%</span>
+    <div className="mb-2">
+      <div className="flex justify-between items-center mb-0.5">
+        <span className="text-[10px] uppercase tracking-widest text-white/50">{label}</span>
+        <span className="text-[10px] font-mono text-cyan-400">{(value * 100).toFixed(0)}%</span>
       </div>
       <div className="h-1 bg-white/10 rounded-full overflow-hidden">
         <motion.div
@@ -81,42 +79,49 @@ export default function Home() {
 
           <GlassPanel position="left">
             <h3
-              className="text-base font-semibold mb-4 tracking-widest uppercase"
+              className="text-sm font-semibold mb-3 tracking-widest uppercase"
               style={{ fontFamily: "'Orbitron', sans-serif", color: "#00aaff" }}
             >
               Brain State
             </h3>
 
-            <StateBar label="Scale" value={cognitiveState.scale - 0.5} max={0.8} />
-            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.5} />
-            <StateBar label="Activity" value={cognitiveState.pulse} max={1} />
-            <StateBar label="Motion" value={cognitiveState.orbit} max={1} />
+            <StateBar label="Scale" value={cognitiveState.scale - 0.5} max={1.2} />
+            <StateBar label="Spread" value={Math.abs(cognitiveState.spread)} max={0.8} />
+            <StateBar label="Activity" value={cognitiveState.pulse} max={1.5} />
+            <StateBar label="Motion" value={cognitiveState.orbit} max={1.2} />
+            <StateBar label="Wave" value={cognitiveState.wave} max={1.2} />
+            <StateBar label="Chaos" value={cognitiveState.chaos} max={1.2} />
+            <StateBar label="Glow" value={cognitiveState.glow} max={1.2} />
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="mt-3 flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span className="text-xs text-white/30 uppercase tracking-wider">Live</span>
+              <span className="text-[10px] text-white/30 uppercase tracking-wider">Live</span>
             </div>
           </GlassPanel>
 
           <GlassPanel position="right">
             <h3
-              className="text-base font-semibold mb-4 tracking-widest uppercase"
+              className="text-sm font-semibold mb-2 tracking-widest uppercase"
               style={{ fontFamily: "'Orbitron', sans-serif", color: "#00aaff" }}
             >
               Mood
             </h3>
 
-            <div className="mb-4 p-2.5 rounded-lg bg-white/5 border border-white/10">
-              <div className="text-sm font-medium text-cyan-400 mb-0.5">{modeInfo.label}</div>
-              <div className="text-xs text-white/40">{modeInfo.description}</div>
+            <div className="mb-3 p-2 rounded-lg bg-white/5 border border-white/10">
+              <div className="text-xs font-medium mb-0.5" style={{ color: modeColors[mode] }}>{modeInfo.label}</div>
+              <div className="text-[10px] text-white/40">{modeInfo.description}</div>
             </div>
 
-            <div className="space-y-1.5">
-              <ModeButton mode="calm" currentMode={mode} onClick={() => setMode("calm")} color="#00aaff" />
-              <ModeButton mode="focus" currentMode={mode} onClick={() => setMode("focus")} color="#ffffff" />
-              <ModeButton mode="stress" currentMode={mode} onClick={() => setMode("stress")} color="#ff6644" />
-              <ModeButton mode="learning" currentMode={mode} onClick={() => setMode("learning")} color="#44ff88" />
-              <ModeButton mode="creativity" currentMode={mode} onClick={() => setMode("creativity")} color="#aa88ff" />
+            <div className="grid grid-cols-2 gap-1 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
+              {allModes.map((m) => (
+                <ModeButton
+                  key={m}
+                  mode={m}
+                  currentMode={mode}
+                  onClick={() => setMode(m)}
+                  color={modeColors[m]}
+                />
+              ))}
             </div>
           </GlassPanel>
 
@@ -128,6 +133,20 @@ export default function Home() {
 
           <div className="fixed top-0 left-0 right-0 h-16 bg-gradient-to-b from-black/30 to-transparent pointer-events-none z-10" />
           <div className="fixed bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-black/30 to-transparent pointer-events-none z-10" />
+
+          <style jsx global>{`
+            .custom-scrollbar::-webkit-scrollbar {
+              width: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track {
+              background: rgba(255,255,255,0.05);
+              border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb {
+              background: rgba(0,170,255,0.3);
+              border-radius: 4px;
+            }
+          `}</style>
         </>
       )}
     </div>
