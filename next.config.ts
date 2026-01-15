@@ -1,39 +1,50 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
-const LOADER = path.resolve(__dirname, 'src/visual-edits/component-tagger-loader.js');
+// Detect Vercel environment
+const isVercel = process.env.VERCEL === "1";
+
+// Local-only loader (DO NOT run on Vercel)
+const LOADER = path.resolve(
+  process.cwd(),
+  "src/visual-edits/component-tagger-loader.js"
+);
 
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       {
-        protocol: 'https',
-        hostname: '**',
+        protocol: "https",
+        hostname: "**",
       },
       {
-        protocol: 'http',
-        hostname: '**',
+        protocol: "http",
+        hostname: "**",
       },
     ],
   },
-  outputFileTracingRoot: path.resolve(__dirname, '../../'),
+
+  // Keep builds unblocked (as you wanted)
   typescript: {
     ignoreBuildErrors: true,
   },
   eslint: {
     ignoreDuringBuilds: true,
   },
-  turbopack: {
-    rules: {
-      "./src/app/**/*.{jsx,tsx}": {
-        loaders: [LOADER]
+
+  // Enable Turbopack ONLY locally
+  ...( !isVercel && {
+    turbopack: {
+      rules: {
+        "./src/app/**/*.{jsx,tsx}": {
+          loaders: [LOADER],
+        },
+        "./src/components/ui/**/*.{jsx,tsx}": {
+          loaders: [LOADER],
+        },
       },
-      "./src/components/ui/**/*.{jsx,tsx}": {
-        loaders: [LOADER]
-      }
-    }
-  }
+    },
+  }),
 };
 
 export default nextConfig;
-// Orchids restart: 1767336253812
