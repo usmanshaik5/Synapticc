@@ -242,54 +242,56 @@ export function ModeButton({
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       className={`
-        w-full py-2 sm:py-2.5 md:py-3 lg:py-3.5 
-        px-2 sm:px-3 md:px-4 
-        rounded-lg md:rounded-xl mb-1 sm:mb-1.5 md:mb-2 lg:mb-2.5
-        text-[8px] sm:text-[9px] md:text-[10px] uppercase tracking-[0.15em] md:tracking-[0.25em] font-medium
+        w-full py-3 md:py-3.5
+        px-3 md:px-4
+        rounded-xl mb-2
+        text-sm md:text-base
+        font-semibold
         relative overflow-hidden
         border transition-colors duration-500
         ${isActive
-          ? "border-white/20 bg-white/[0.06]"
-          : "border-white/[0.04] bg-white/[0.02] hover:border-white/10 hover:bg-white/[0.04]"
+          ? "border-white/40 bg-white/20"
+          : "border-white/20 bg-white/10 hover:border-white/40 hover:bg-white/20"
         }
       `}
       style={{
-        color: isActive ? color : "rgba(255,255,255,0.4)",
+        color: isActive ? "#ffffff" : "rgba(255,255,255,0.9)",
       }}
     >
+      {/* Glow / active background */}
       <motion.div
-        className="absolute inset-0 rounded-lg md:rounded-xl"
+        className="absolute inset-0 rounded-xl"
         initial={false}
         animate={{
-          background: isActive 
-            ? `radial-gradient(ellipse 100% 100% at 50% 100%, ${color}15 0%, transparent 70%)`
+          background: isActive
+            ? `radial-gradient(ellipse 120% 100% at 50% 100%, ${color}20 0%, transparent 70%)`
             : "transparent",
-          boxShadow: isActive ? `0 4px 30px ${color}20, inset 0 1px 0 rgba(255,255,255,0.1)` : "none",
+          boxShadow: isActive
+            ? `0 6px 40px ${color}30, inset 0 1px 0 rgba(255,255,255,0.2)`
+            : "none",
         }}
         transition={{ duration: 0.5 }}
       />
-      
+
+      {/* Active dot */}
       {isActive && (
         <motion.div
-          className="absolute left-1.5 sm:left-2 md:left-3 top-1/2 -translate-y-1/2 w-1 h-1 md:w-1.5 md:h-1.5 rounded-full"
+          className="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
           style={{ backgroundColor: color }}
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <motion.div
-            className="absolute inset-0 rounded-full"
-            style={{ backgroundColor: color }}
-            animate={{ scale: [1, 2], opacity: [0.6, 0] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-          />
-        </motion.div>
+          transition={{ duration: 0.3 }}
+        />
       )}
-      
-      <span className="relative z-10">{mode}</span>
+
+      {/* Text */}
+      <span className="relative z-10">
+        {mode.charAt(0) + mode.slice(1).toLowerCase()}
+      </span>
     </motion.button>
   );
 }
+
 
 interface ToggleProps {
   label: string;

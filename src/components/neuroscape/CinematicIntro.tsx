@@ -181,7 +181,7 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
                   className="text-5xl md:text-8xl font-extralight text-white relative"
                   style={{ fontFamily: "'Orbitron', sans-serif" }}
                 >
-                  {"NEUROSCAPE".split("").map((char, i) => (
+                  {"Synaptiq".split("").map((char, i) => (
                     <motion.span
                       key={i}
                       className="inline-block"
